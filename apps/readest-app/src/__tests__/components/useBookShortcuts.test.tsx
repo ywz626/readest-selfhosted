@@ -1,7 +1,10 @@
-import { cleanup, render } from '@testing-library/react';
+// @vitest-environment happy-dom
+import { Profiler } from 'react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useBookShortcuts from '@/app/reader/hooks/useBookShortcuts';
 import { eventDispatcher } from '@/utils/event';
+import { useBookDataStore } from '@/store/bookDataStore';
 
 const shortcutState = {
   actions: null as Record<
@@ -36,6 +39,7 @@ const currentBookData = {
 };
 
 const currentViewSettings = {
+  scrolled: false,
   defaultFontSize: 16,
   zoomLevel: 100,
   lineHeight: 1.5,
@@ -45,6 +49,10 @@ const currentViewSettings = {
   rtl: false,
   paragraphMode: { enabled: false },
 };
+
+// The other book in Parallel Read, which the sidebar isn't showing (#8213).
+const otherBookData = { isFixedLayout: false };
+const otherViewSettings = { defaultFontSize: 20, zoomLevel: 100 };
 
 const sideBarState = {
   isSideBarPinned: false,
@@ -61,13 +69,14 @@ const mockGetConfig = vi.fn(() => ({
   viewSettings: { sideBarTab: currentSideBarTab },
 }));
 const mockSetConfig = vi.fn();
+const mockSetViewSettings = vi.fn();
 
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({
     getView: () => mockView,
     getViewState: () => currentViewState,
-    getViewSettings: () => currentViewSettings,
-    setViewSettings: vi.fn(),
+    getViewSettings: (key: string) => (key === 'book-2' ? otherViewSettings : currentViewSettings),
+    setViewSettings: (...args: unknown[]) => mockSetViewSettings(...args),
     setHoveredBookKey: mockSetHoveredBookKey,
   }),
 }));
@@ -96,6 +105,10 @@ vi.mock('@/store/settingsStore', () => ({
 }));
 
 const mockSaveViewSettings = vi.fn();
+const mockApplyPageTurnAttributes = vi.fn();
+vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({
+  applyPageTurnAttributes: (...args: unknown[]) => mockApplyPageTurnAttributes(...args),
+}));
 vi.mock('@/helpers/settings', () => ({
   saveViewSettings: (...args: unknown[]) => mockSaveViewSettings(...args),
 }));
@@ -104,13 +117,17 @@ vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: { appPlatform: 'web' } }),
 }));
 
-vi.mock('@/store/bookDataStore', () => ({
-  useBookDataStore: () => ({
-    getBookData: () => currentBookData,
-    getConfig: mockGetConfig,
-    setConfig: mockSetConfig,
-  }),
-}));
+vi.mock('@/store/bookDataStore', async () => {
+  const { create } = await import('zustand');
+  return {
+    useBookDataStore: create(() => ({
+      booksData: {},
+      getBookData: (key: string) => (key === 'book-2' ? otherBookData : currentBookData),
+      getConfig: (...args: unknown[]) => (mockGetConfig as (...a: unknown[]) => unknown)(...args),
+      setConfig: (...args: unknown[]) => mockSetConfig(...args),
+    })),
+  };
+});
 
 vi.mock('@/store/notebookStore', () => ({
   useNotebookStore: () => ({
@@ -176,6 +193,7 @@ describe('useBookShortcuts', () => {
     vi.clearAllMocks();
     shortcutState.actions = null;
     currentViewSettings.readingRulerEnabled = true;
+    currentViewSettings.scrolled = false;
     currentViewSettings.writingMode = 'horizontal-tb';
     currentViewSettings.vertical = false;
     currentViewSettings.rtl = false;
@@ -184,6 +202,9 @@ describe('useBookShortcuts', () => {
     currentBookData.isFixedLayout = false;
     currentViewSettings.defaultFontSize = 16;
     currentViewSettings.zoomLevel = 100;
+    otherBookData.isFixedLayout = false;
+    otherViewSettings.defaultFontSize = 20;
+    otherViewSettings.zoomLevel = 100;
     globalViewSettings.defaultFontSize = 16;
     mockView.book.dir = 'ltr';
     sideBarState.isSideBarPinned = false;
@@ -194,6 +215,23 @@ describe('useBookShortcuts', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it.each([
+    false,
+    true,
+  ])('keeps scroll-mode shortcut gestures in step for fixed layout=%s', (fixed) => {
+    currentBookData.isFixedLayout = fixed;
+    render(<Harness />);
+    shortcutState.actions?.['onToggleScrollMode']?.();
+    expect(currentViewSettings.scrolled).toBe(true);
+    expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'scrolled');
+    expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
+    mockApplyPageTurnAttributes.mockClear();
+    shortcutState.actions?.['onToggleScrollMode']?.();
+    expect(currentViewSettings.scrolled).toBe(false);
+    expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated');
+    expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
   });
 
   it('routes page-turn shortcuts to reading ruler movement when enabled', () => {
@@ -342,6 +380,34 @@ describe('useBookShortcuts', () => {
     }
   });
 
+  describe('zoom gestures on the other book in Parallel Read (#8213)', () => {
+    it('steps the font size of the reflowable book under the gesture', () => {
+      currentBookData.isFixedLayout = true;
+      render(<Harness />);
+      eventDispatcher.dispatch('zoom-in', { bookKey: 'book-2', factor: 1 });
+
+      expect(mockSaveViewSettings).toHaveBeenCalledExactlyOnceWith(
+        { appPlatform: 'web' },
+        'book-2',
+        'defaultFontSize',
+        21,
+        true,
+      );
+      expect(mockSetViewSettings).not.toHaveBeenCalled();
+    });
+
+    it('scales the fixed-layout book under the gesture', () => {
+      otherBookData.isFixedLayout = true;
+      render(<Harness />);
+      eventDispatcher.dispatch('zoom-out', { bookKey: 'book-2', factor: 1 });
+
+      expect(mockSetViewSettings).toHaveBeenCalledExactlyOnceWith('book-2', otherViewSettings);
+      expect(otherViewSettings.zoomLevel).toBe(90);
+      expect(currentViewSettings.zoomLevel).toBe(100);
+      expect(mockSaveViewSettings).not.toHaveBeenCalled();
+    });
+  });
+
   describe('zoom shortcuts on reflowable books (#5694)', () => {
     it('steps the font size up and keeps the change on the book', () => {
       render(<Harness />);
@@ -470,5 +536,22 @@ describe('useBookShortcuts', () => {
       expect(mockView.history.back).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(false);
     });
+  });
+});
+
+describe('useBookShortcuts subscriptions', () => {
+  afterEach(cleanup);
+
+  // The reader calls this hook; every page turn writes the book's progress into the book data
+  it('a book-data change does not re-render the component using it', () => {
+    const onRender = vi.fn();
+    render(
+      <Profiler id='shortcuts' onRender={onRender}>
+        <Harness />
+      </Profiler>,
+    );
+    onRender.mockClear();
+    act(() => useBookDataStore.setState({ booksData: {} }));
+    expect(onRender).not.toHaveBeenCalled();
   });
 });

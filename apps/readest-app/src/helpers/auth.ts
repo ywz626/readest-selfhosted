@@ -1,6 +1,7 @@
-import { User } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 import { supabase, SELFHOSTED } from '@/utils/supabase';
 import { jwtToUser, SelfhostedUser } from '@/services/selfhostedAuth';
+import { checkSignInDeviceLimit } from '@/libs/syncDevices';
 
 interface UseAuthCallbackOptions {
   accessToken?: string | null;
@@ -12,6 +13,11 @@ interface UseAuthCallbackOptions {
   error?: string | null;
   errorCode?: string | null;
   errorDescription?: string | null;
+  /**
+   * Over the Free plan's device limit. Goes to /auth, which lists the devices
+   * and goes on to `destination` once one is signed out.
+   */
+  onDeviceLimit?: (destination: string) => void;
 }
 
 export interface OAuthCallbackParams {
@@ -41,6 +47,13 @@ export function parseOAuthCallbackUrl(url: string): OAuthCallbackParams {
   };
 }
 
+// AuthProvider stores nothing for a new sign-in whose device check failed, and
+// an offline launch restores the sign-in from this key. It comes from the SDK's
+// session: setSession refreshes an expired link, which spends its refresh token.
+const keepRefreshToken = (session: Session | null) => {
+  if (session) localStorage.setItem('refresh_token', session.refresh_token);
+};
+
 export function handleAuthCallback({
   accessToken,
   refreshToken,
@@ -49,6 +62,7 @@ export function handleAuthCallback({
   type,
   next = '/',
   error,
+  onDeviceLimit = (destination) => navigate(`/auth?redirect=${encodeURIComponent(destination)}`),
 }: UseAuthCallbackOptions) {
   async function finalizeSession() {
     if (error) {
@@ -56,15 +70,10 @@ export function handleAuthCallback({
       return;
     }
 
-    if (!accessToken || !refreshToken) {
-      navigate('/library');
-      return;
-    }
-
     // Self-hosted mode: the token is a JWT issued by the sync server. There is
-    // no Supabase session to set; derive the user from the JWT `sub` claim and
-    // log in directly. OAuth flows are not used in self-hosted mode.
-    if (SELFHOSTED) {
+    // no Supabase session or refresh token; derive the user from the JWT `sub`
+    // claim and log in directly. OAuth flows are not used in self-hosted mode.
+    if (SELFHOSTED && accessToken) {
       const user = jwtToUser(accessToken);
       if (!user) {
         console.error('Error deriving user from self-hosted token');
@@ -76,7 +85,27 @@ export function handleAuthCallback({
       return;
     }
 
-    const { error: err } = await supabase!.auth.setSession({
+    if (!supabase) {
+      navigate('/auth/error');
+      return;
+    }
+
+    if (!accessToken || !refreshToken) {
+      // On web, supabase-js takes the tokens from the URL and clears it first.
+      const { data } = await supabase.auth.getSession();
+      if (data.session && (await checkSignInDeviceLimit(data.session.access_token))) {
+        onDeviceLimit('/library');
+        return;
+      }
+      if (data.session) {
+        login(data.session.access_token, data.session.user);
+        keepRefreshToken(data.session);
+      }
+      navigate('/library');
+      return;
+    }
+
+    const { error: err } = await supabase.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
     });
@@ -91,7 +120,14 @@ export function handleAuthCallback({
       data: { user },
     } = await supabase!.auth.getUser();
     if (user) {
+      if (await checkSignInDeviceLimit(accessToken)) {
+        onDeviceLimit(type === 'recovery' ? '/auth/recovery' : next);
+        return;
+      }
       login(accessToken, user);
+      // Another link may have replaced the SDK's session meanwhile.
+      const { session } = (await supabase.auth.getSession()).data;
+      if (session?.user.id === user.id) keepRefreshToken(session);
       if (type === 'recovery') {
         navigate('/auth/recovery');
         return;

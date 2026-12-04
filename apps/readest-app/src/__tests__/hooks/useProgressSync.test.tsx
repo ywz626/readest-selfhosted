@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 
@@ -38,12 +39,13 @@ const h = vi.hoisted(() => {
     syncConfigsMock: vi.fn(async () => {}),
     syncBooksMock: vi.fn(async () => {}),
     saveConfigMock: vi.fn(async () => {}),
+    setConfigMock: vi.fn(),
     setViewSettingsMock: vi.fn(),
     recreateViewerMock: vi.fn(),
     cfiCompareMock: vi.fn((_a: string, _b: string) => 0),
     getCFIFromXPointerMock: vi.fn(async (..._args: unknown[]) => ''),
     view: {
-      renderer: { getContents: () => [], primaryIndex: 0 },
+      renderer: { getContents: () => [], primaryIndex: 0, setStyles: vi.fn() },
       goTo: vi.fn(),
       goToFraction: vi.fn(),
     },
@@ -53,9 +55,13 @@ const h = vi.hoisted(() => {
       viewSettings: { proofreadRules: [] } as {
         proofreadRules: unknown[];
         referencePageCount?: number;
+        userStylesheet?: string;
+        userUIStylesheet?: string;
+        userStylesheetsUpdatedAt?: number;
       } | null,
       bookDoc: {} as unknown,
     },
+    globalViewSettings: { userStylesheet: '', userUIStylesheet: '' },
     eventListeners: new Map<string, Set<(e: CustomEvent) => void | Promise<void>>>(),
   };
 });
@@ -83,7 +89,7 @@ vi.mock('@/context/EnvContext', () => ({
 vi.mock('@/store/bookDataStore', () => ({
   useBookDataStore: h.makeStore({
     getConfig: () => h.config,
-    setConfig: vi.fn(),
+    setConfig: h.setConfigMock,
     saveConfig: h.saveConfigMock,
     getBookData: () => ({ book: h.book, bookDoc: h.state.bookDoc }),
   }),
@@ -109,11 +115,16 @@ vi.mock('@/store/readerProgressStore', () => ({
 }));
 
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: h.makeStore({ settings: { globalViewSettings: {} } }),
+  useSettingsStore: h.makeStore({ settings: { globalViewSettings: h.globalViewSettings } }),
 }));
 
 vi.mock('@/store/libraryStore', () => ({
-  useLibraryStore: h.makeStore({ library: [h.libraryBook] }),
+  useLibraryStore: h.makeStore({
+    library: [h.libraryBook],
+    getBookByHash: vi.fn((hash: string) =>
+      hash === h.libraryBook.hash ? h.libraryBook : undefined,
+    ),
+  }),
 }));
 
 vi.mock('@/utils/serializer', () => ({
@@ -129,6 +140,10 @@ vi.mock('@/utils/serializer', () => ({
         createdAt: 1,
       },
     }),
+}));
+
+vi.mock('@/utils/style', () => ({
+  getStyles: (viewSettings: { userStylesheet?: string }) => `styles:${viewSettings.userStylesheet}`,
 }));
 
 vi.mock('@/utils/xcfi', () => ({
@@ -176,19 +191,25 @@ beforeEach(() => {
   h.syncConfigsMock.mockClear();
   h.syncBooksMock.mockClear();
   h.saveConfigMock.mockClear();
+  h.setConfigMock.mockClear();
   h.setViewSettingsMock.mockClear();
   h.recreateViewerMock.mockClear();
   h.view.goTo.mockClear();
   h.view.goToFraction.mockClear();
+  h.view.renderer.setStyles.mockClear();
   h.cfiCompareMock.mockReset();
   h.cfiCompareMock.mockReturnValue(0);
   h.getCFIFromXPointerMock.mockReset();
   h.getCFIFromXPointerMock.mockResolvedValue('');
   h.book.format = 'PDF';
+  h.config.location = 'cfi-loc';
+  h.config.updatedAt = 1000;
   h.state.syncedConfigs = [];
   h.state.progress = { location: 'cfi-loc' };
   h.state.viewSettings = { proofreadRules: [] };
   h.state.bookDoc = {};
+  h.globalViewSettings.userStylesheet = '';
+  h.globalViewSettings.userUIStylesheet = '';
   h.eventListeners.clear();
 });
 
@@ -574,6 +595,150 @@ describe('useProgressSync', () => {
     expect(h.saveConfigMock).not.toHaveBeenCalled();
   });
 
+  // Issue #8245: custom CSS set with "Apply to This Book" stayed on one device,
+  // although CSS applied to all books syncs. The book's CSS moves on its own
+  // clock, stamped when the user applies it, because the config's updatedAt
+  // moves with every page turn.
+  test('adopts a book’s custom CSS a peer applied later, and restyles the open book', async () => {
+    h.state.viewSettings = {
+      proofreadRules: [],
+      userStylesheet: '',
+      userUIStylesheet: '',
+      userStylesheetsUpdatedAt: 100,
+    };
+    h.state.syncedConfigs = [
+      {
+        bookHash: 'h1',
+        metaHash: 'm1',
+        // Older than the local config: this device read on after the peer
+        // changed the CSS, and must still receive it.
+        updatedAt: 500,
+        viewSettings: {
+          userStylesheet: 'img { display: none; }',
+          userUIStylesheet: '.footer { opacity: 0; }',
+          userStylesheetsUpdatedAt: 200,
+        },
+      },
+    ];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.setViewSettingsMock).toHaveBeenCalledTimes(1);
+    expect(h.setViewSettingsMock.mock.calls[0]![1]).toMatchObject({
+      userStylesheet: 'img { display: none; }',
+      userUIStylesheet: '.footer { opacity: 0; }',
+      userStylesheetsUpdatedAt: 200,
+    });
+    expect(h.saveConfigMock).toHaveBeenCalledTimes(1);
+    expect(h.view.renderer.setStyles).toHaveBeenCalledWith('styles:img { display: none; }');
+    expect(h.recreateViewerMock).not.toHaveBeenCalled();
+  });
+
+  test('a book CSS a peer removed falls back to the global CSS here', async () => {
+    // serializeConfig drops a value equal to the global one, so a removed
+    // per-book override arrives as a clock with no stylesheet.
+    h.globalViewSettings.userStylesheet = 'p { margin: 0; }';
+    h.state.viewSettings = {
+      proofreadRules: [],
+      userStylesheet: 'img { display: none; }',
+      userUIStylesheet: '',
+      userStylesheetsUpdatedAt: 100,
+    };
+    h.state.syncedConfigs = [
+      {
+        bookHash: 'h1',
+        metaHash: 'm1',
+        updatedAt: 5000,
+        viewSettings: { userStylesheetsUpdatedAt: 200 },
+      },
+    ];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.setViewSettingsMock).toHaveBeenCalledTimes(1);
+    expect(h.setViewSettingsMock.mock.calls[0]![1]).toMatchObject({
+      userStylesheet: 'p { margin: 0; }',
+      userUIStylesheet: '',
+      userStylesheetsUpdatedAt: 200,
+    });
+  });
+
+  test('keeps the local book CSS when the peer’s is older', async () => {
+    h.state.viewSettings = {
+      proofreadRules: [],
+      userStylesheet: 'img { display: none; }',
+      userStylesheetsUpdatedAt: 300,
+    };
+    h.state.syncedConfigs = [
+      {
+        bookHash: 'h1',
+        metaHash: 'm1',
+        updatedAt: 5000,
+        viewSettings: { userStylesheet: 'p {}', userStylesheetsUpdatedAt: 200 },
+      },
+    ];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.setViewSettingsMock).not.toHaveBeenCalled();
+    expect(h.saveConfigMock).not.toHaveBeenCalled();
+  });
+
+  test('a peer that never stamped its book CSS has no say over the local one', async () => {
+    // A client from before #8245 uploads its per-book CSS with no clock.
+    h.state.viewSettings = { proofreadRules: [], userStylesheet: 'img { display: none; }' };
+    h.state.syncedConfigs = [
+      { bookHash: 'h1', metaHash: 'm1', updatedAt: 5000, viewSettings: { userStylesheet: 'p {}' } },
+    ];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.setViewSettingsMock).not.toHaveBeenCalled();
+  });
+
+  test('pushes the config when the book’s CSS is applied, without a page turn', async () => {
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+    await flushAutoSync();
+    const pushesBefore = pushCallCount();
+
+    h.state.viewSettings = {
+      proofreadRules: [],
+      userStylesheet: 'img { display: none; }',
+      userStylesheetsUpdatedAt: 300,
+    };
+    rerender();
+    await flushAutoSync();
+
+    expect(pushCallCount()).toBe(pushesBefore + 1);
+  });
+
+  test('adds the read-aloud packs a peer recorded, without bumping updatedAt', async () => {
+    // Recording audio must never move reading progress: the packs merge as a
+    // union into the local config, with no save that would bump updatedAt.
+    h.cfiCompareMock.mockReturnValue(0);
+    h.state.viewSettings = { proofreadRules: [] };
+    const updatedAt = h.config.updatedAt;
+    const config = h.config as typeof h.config & { ttsPacks?: Record<string, string[]> };
+    config.ttsPacks = { webdav: ['1-a.mp3'] };
+    h.state.syncedConfigs = [
+      {
+        bookHash: 'h1',
+        metaHash: 'm1',
+        updatedAt: 1,
+        ttsPacks: { webdav: ['2-b.mp3'], readest: [] },
+      },
+    ];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.setConfigMock).toHaveBeenCalledWith('h1-view1', {
+      ttsPacks: { webdav: ['1-a.mp3', '2-b.mp3'], readest: [] },
+    });
+    expect(h.saveConfigMock).not.toHaveBeenCalled();
+    expect(h.config.updatedAt).toBe(updatedAt);
+    delete config.ttsPacks;
+  });
+
   test('does not touch the view when synced proofread rules match local', async () => {
     h.cfiCompareMock.mockReturnValue(0);
     const rule = { id: 'same', scope: 'book', pattern: 'a', updatedAt: 100 };
@@ -877,6 +1042,195 @@ describe('useProgressSync', () => {
       warn.mockRestore();
       delete config.xpointer;
     }
+  });
+});
+
+describe('useProgressSync — duplicate copies (#7092)', () => {
+  const exact = (updatedAt = 2000) => ({
+    bookHash: 'h1',
+    metaHash: 'm1',
+    location: 'exact-location',
+    progress: [10, 100],
+    updatedAt,
+  });
+  const sibling = (updatedAt: number, current = 60) => ({
+    bookHash: 'h2',
+    metaHash: 'm1',
+    location: 'sibling-location',
+    progress: [current, 100],
+    updatedAt,
+  });
+
+  test.each([
+    1999, 2000,
+  ])('ignores a sibling no newer than this file’s cloud save (%i)', async (updatedAt) => {
+    h.state.syncedConfigs = [sibling(updatedAt), exact()];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('ignores a sibling older than a local save even when it beats the cloud save', async () => {
+    h.state.syncedConfigs = [exact(500), sibling(999)];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('an old furthest copy does not mask a more recent eligible copy', async () => {
+    h.state.syncedConfigs = [sibling(1500, 90), sibling(3000, 40), exact()];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goToFraction).toHaveBeenCalledWith(0.4);
+    expect(h.view.goTo).not.toHaveBeenCalled();
+  });
+
+  test('still restores a newer sibling by fraction on a first open', async () => {
+    h.state.syncedConfigs = [sibling(3000)];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goToFraction).toHaveBeenCalledWith(0.6);
+    expect(h.view.goTo).not.toHaveBeenCalled();
+  });
+
+  test('an initial-page autosave does not block a slow first sibling pull', async () => {
+    h.config.updatedAt = 0;
+    h.state.syncedConfigs = null;
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+    await advance(2000);
+
+    // Autosave stamps the unchanged initial page while the pull is pending.
+    h.config.updatedAt = 4000;
+    h.state.syncedConfigs = [sibling(3000)];
+    rerender();
+    await advance(0);
+
+    expect(h.view.goToFraction).toHaveBeenCalledWith(0.6);
+  });
+
+  test('direction detection before the first relocation does not block sibling recovery', async () => {
+    h.config.location = '';
+    h.config.updatedAt = 0;
+    h.state.progress = null;
+    h.state.syncedConfigs = null;
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+
+    // docLoadHandler detects RTL/vertical writing before the first relocate.
+    h.config.updatedAt = 4000;
+    h.config.location = 'cfi-start';
+    h.state.progress = { location: 'cfi-start', fraction: 0.01 };
+    rerender();
+    await advance(0);
+
+    h.state.syncedConfigs = [sibling(3000)];
+    rerender();
+    await advance(0);
+
+    expect(h.view.goToFraction).toHaveBeenCalledWith(0.6);
+  });
+
+  test('the fresh-copy exception expires after the first response', async () => {
+    h.config.updatedAt = 0;
+    h.state.syncedConfigs = null;
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+    h.config.updatedAt = 4000;
+    h.state.syncedConfigs = [];
+    rerender();
+    await advance(0);
+
+    await act(async () => {
+      for (const listener of h.eventListeners.get('sync-book-progress') ?? []) {
+        await listener(new CustomEvent('sync-book-progress', { detail: { bookKey: 'h1-view1' } }));
+      }
+    });
+    h.state.syncedConfigs = [sibling(3000)];
+    rerender();
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('a saved move during the first pull still rejects an older sibling', async () => {
+    h.config.updatedAt = 0;
+    h.state.syncedConfigs = null;
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+    await advance(2000);
+
+    h.config.location = 'user-destination';
+    h.config.updatedAt = 4000;
+    h.state.progress = { location: 'user-destination', fraction: 0.1 };
+    h.state.syncedConfigs = [sibling(3000)];
+    rerender();
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('returning to the initial location does not revive the first-pull exception', async () => {
+    h.config.updatedAt = 0;
+    h.state.syncedConfigs = null;
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+
+    h.config.location = 'user-destination';
+    h.config.updatedAt = 4000;
+    h.state.progress = { location: 'user-destination', fraction: 0.1 };
+    rerender();
+    await advance(0);
+
+    h.config.location = 'cfi-loc';
+    h.config.updatedAt = 5000;
+    h.state.progress = { location: 'cfi-loc', fraction: 0.05 };
+    h.state.syncedConfigs = [sibling(3000)];
+    rerender();
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('a slow first pull still respects an exact cloud purge', async () => {
+    h.config.updatedAt = 0;
+    h.state.syncedConfigs = null;
+    const { rerender } = renderHook(() => useProgressSync('h1-view1'));
+    await advance(2000);
+
+    h.config.updatedAt = 5000;
+    h.state.syncedConfigs = [{ ...exact(4000), location: null, progress: null }, sibling(3000)];
+    rerender();
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('still applies the exact file’s forward location when a stale sibling is further', async () => {
+    h.cfiCompareMock.mockReturnValue(-1);
+    h.state.syncedConfigs = [sibling(1500, 90), exact()];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goTo).toHaveBeenCalledWith('exact-location');
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+  });
+
+  test('a purged cloud position is not restored from an older copy', async () => {
+    h.state.syncedConfigs = [{ ...exact(4000), location: null, progress: null }, sibling(3000)];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
+    expect(h.view.goTo).not.toHaveBeenCalled();
+  });
+
+  test('does not move backward for a newer sibling', async () => {
+    h.state.progress = { location: 'cfi-loc', fraction: 0.8 };
+    h.state.syncedConfigs = [sibling(3000), exact()];
+    renderHook(() => useProgressSync('h1-view1'));
+    await advance(0);
+
+    expect(h.view.goToFraction).not.toHaveBeenCalled();
   });
 });
 

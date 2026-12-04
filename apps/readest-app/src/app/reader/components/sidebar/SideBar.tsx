@@ -2,12 +2,13 @@ import clsx from 'clsx';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useSettingsStore } from '@/store/settingsStore';
-import { useBookDataStore } from '@/store/bookDataStore';
+import { useBookData, useBookConfig } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
 import { getBookDirFromLanguage } from '@/utils/book';
+import { getDirFromUILanguage } from '@/utils/rtl';
 import { getPanelHorizontalInsetStyle, getPanelTopInset } from '@/utils/insets';
 import { useEnv } from '@/context/EnvContext';
 import { useSwipeToDismiss } from '@/hooks/useSwipeToDismiss';
@@ -35,8 +36,7 @@ const SideBar = ({}) => {
     useSidebarStore();
   const { isSearchBarVisible, setSearchBarVisible } = useSidebarStore();
   const searchNavState = sideBarBookKey ? getSearchNavState(sideBarBookKey) : null;
-  const { searchResults = null } = searchNavState || {};
-  const { getBookData, getConfig } = useBookDataStore();
+  const { searchResults = null, searchTerm = '' } = searchNavState || {};
   const { getView, getViewSettings } = useReaderStore();
   const isMobile = window.innerWidth < 640;
   const [isFullHeightInMobile, setIsFullHeightInMobile] = useState(isMobile);
@@ -83,9 +83,19 @@ const SideBar = ({}) => {
     (data) => setIsFullHeightInMobile(data.clientY < 44),
   );
 
+  const isEink =
+    (sideBarBookKey ? getViewSettings(sideBarBookKey)?.isEink : undefined) ??
+    settings.globalViewSettings?.isEink;
+
+  useEffect(() => {
+    if (isSideBarVisible) updateAppTheme(isEink ? 'base-100' : 'base-200');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSideBarVisible, isEink]);
+
+  // Only a visibility change resets the color: an e-ink change while hidden
+  // must not repaint over an open notebook.
   useEffect(() => {
     if (isSideBarVisible) {
-      updateAppTheme('base-200');
       overlayRef.current = document.querySelector('.overlay') as HTMLDivElement | null;
     } else {
       updateAppTheme('base-100');
@@ -129,6 +139,15 @@ const SideBar = ({}) => {
     setTimeout(() => {
       setSideBarVisible(true);
       setSearchBarVisible(true);
+      // The iframe-forwarded keydown path is consumed by the first listener
+      // whose action returns anything other than false, so the book-level
+      // shortcut's own null-term 'search-term' dispatch may never run. Emit
+      // it here as well: the event is idempotent, and SearchBar depends on it
+      // to focus and select the existing term on a repeated Ctrl+F.
+      eventDispatcher.dispatch('search-term', {
+        term: null,
+        bookKey: useSidebarStore.getState().sideBarBookKey,
+      });
     }, 100);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -141,6 +160,15 @@ const SideBar = ({}) => {
     getView(sideBarBookKey)?.clearSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sideBarBookKey, clearSearch]);
+
+  // On mobile, dismissing the sidebar closes a search bar with nothing typed,
+  // so the next open starts on the TOC rather than on an empty search bar.
+  useEffect(() => {
+    if (!(appService?.isMobile || isMobile) || isSideBarVisible || !isSearchBarVisible) return;
+    if (!sideBarBookKey || getSearchNavState(sideBarBookKey).searchTerm) return;
+    handleHideSearchBar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSideBarVisible]);
 
   const handleHideSideBar = useCallback(() => {
     if (isSearchBarVisible) {
@@ -160,21 +188,25 @@ const SideBar = ({}) => {
 
   const handleSearchResultClick = (cfi: string) => {
     onNavigateEvent();
-    getView(sideBarBookKey)?.goTo(cfi);
+    getView(sideBarBookKey)?.goTo(cfi, { focus: true, step: 'search' });
   };
 
+  const bookData = useBookData(sideBarBookKey);
+  const bookConfig = useBookConfig(sideBarBookKey);
   if (!sideBarBookKey) return null;
 
   const viewSettings = getViewSettings(sideBarBookKey);
-  const bookData = getBookData(sideBarBookKey);
   if (!bookData || !bookData.book || !bookData.bookDoc) {
     return null;
   }
   const { book, bookDoc } = bookData;
   const languageDir = getBookDirFromLanguage(bookDoc.metadata.language);
+  // The panel takes the book's `dir`, but its screen edge follows the UI: the
+  // left, or the right in an RTL UI.
+  const uiRtl = getDirFromUILanguage() === 'rtl';
   // On the annotations tab the header search icon drives the annotation
   // search in the toolbar instead of the in-book text search.
-  const isAnnotationsTab = getConfig(sideBarBookKey)?.viewSettings?.sideBarTab === 'annotations';
+  const isAnnotationsTab = bookConfig?.viewSettings?.sideBarTab === 'annotations';
 
   return isSideBarVisible ? (
     <>
@@ -192,7 +224,8 @@ const SideBar = ({}) => {
           viewSettings?.isEink ? 'bg-base-100' : 'bg-base-200',
           appService?.hasRoundedWindow && 'rounded-window-top-left rounded-window-bottom-left',
           isSideBarPinned ? 'z-20' : 'z-[45] shadow-2xl',
-          !isSideBarPinned && viewSettings?.isEink && 'border-base-content border-e',
+          // Physical edge: the rule faces the page whatever the book's `dir`.
+          viewSettings?.isEink && clsx('border-base-content', uiRtl ? 'border-l' : 'border-r'),
         )}
         role='navigation'
         aria-label={_('Sidebar')}
@@ -209,8 +242,13 @@ const SideBar = ({}) => {
             safeAreaInsets,
           })}px`,
           // iPhone Duo's status-bar strip reports as a large left/right inset
-          // (#6307). A side panel is only padded on its screen edge (left).
-          ...getPanelHorizontalInsetStyle(safeAreaInsets, isIPhoneDuo, isMobile, 'left'),
+          // (#6307). A side panel is only padded on its screen edge.
+          ...getPanelHorizontalInsetStyle(
+            safeAreaInsets,
+            isIPhoneDuo,
+            isMobile,
+            uiRtl ? 'right' : 'left',
+          ),
         }}
       >
         <style jsx>{`
@@ -226,7 +264,8 @@ const SideBar = ({}) => {
         `}</style>
         <div
           className={clsx(
-            'drag-bar absolute -right-2 top-0 h-full w-0.5 cursor-col-resize bg-transparent p-1',
+            'drag-bar absolute top-0 h-full w-0.5 cursor-col-resize bg-transparent p-1',
+            uiRtl ? '-left-2' : '-right-2',
             isMobile && 'hidden',
           )}
           role='slider'
@@ -276,7 +315,7 @@ const SideBar = ({}) => {
             <BookCard book={book} />
           </div>
         </div>
-        {isSearchBarVisible && !isAnnotationsTab && searchResults ? (
+        {isSearchBarVisible && !isAnnotationsTab && searchResults && searchTerm ? (
           <SearchResults
             bookKey={sideBarBookKey!}
             results={searchResults}

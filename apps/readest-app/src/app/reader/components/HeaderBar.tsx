@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PiScribbleLoop } from 'react-icons/pi';
 import { VscLibrary } from 'react-icons/vsc';
 import { MdOutlineMenu } from 'react-icons/md';
 
@@ -7,8 +8,9 @@ import { Insets } from '@/types/misc';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
-import { useBookDataStore } from '@/store/bookDataStore';
+import { useBookData, useBookDataStore } from '@/store/bookDataStore';
 import { useSidebarStore } from '@/store/sidebarStore';
+import { useNotebookStore } from '@/store/notebookStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTrafficLightStore } from '@/store/trafficLightStore';
@@ -22,8 +24,11 @@ import { AnnotationToolType } from '@/types/annotator';
 import { saveViewSettings } from '@/helpers/settings';
 import { getHeaderTriggerHeight, getHorizontalInsetStyle } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
+import { eventDispatcher } from '@/utils/event';
+import { getDirFromUILanguage } from '@/utils/rtl';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
+import Button from '@/components/Button';
 import Dropdown from '@/components/Dropdown';
 import ModalPortal from '@/components/ModalPortal';
 import WindowButtons from '@/components/WindowButtons';
@@ -32,6 +37,7 @@ import SidebarToggler from './SidebarToggler';
 import BookmarkToggler from './BookmarkToggler';
 import NotebookToggler from './NotebookToggler';
 import TranslationToggler from './TranslationToggler';
+import DuoBookModeToggler from './DuoBookModeToggler';
 import ViewMenu from './ViewMenu';
 import SyncInfoDialog from './SyncInfoDialog';
 
@@ -67,22 +73,30 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { bookKeys, hoveredBookKey } = useReaderStore();
   const { isDarkMode, systemUIVisible, statusBarHeight, isIPhoneDuo } = useThemeStore();
   const { isSideBarVisible, getIsSideBarVisible } = useSidebarStore();
+  const { isNotebookVisible, getIsNotebookVisible } = useNotebookStore();
+  // macOS draws the traffic lights at the window's top left, over the panel
+  // on that edge: the sidebar, or the notebook in an RTL UI.
+  const uiRtl = getDirFromUILanguage() === 'rtl';
+  const isTopLeftPanelVisible = uiRtl ? isNotebookVisible : isSideBarVisible;
   const { getView, getViewSettings, setHoveredBookKey } = useReaderStore();
-  const { getBookData, getConfig } = useBookDataStore();
   const viewSettings = getViewSettings(bookKey);
-  const bookData = getBookData(bookKey);
-  const bookConfig = getConfig(bookKey);
+  const bookData = useBookData(bookKey);
   // Readest Cloud's per-book stamps. Includes the PUSH stamps so this agrees
   // with the View menu's sync row, which has always counted them — otherwise
   // the row could read "Synced 2 minutes ago" while this dialog said "Never
-  // synced" for the same book.
-  const nativeLastSyncedAt =
-    Math.max(
-      bookConfig?.lastSyncedAtConfig || 0,
-      bookConfig?.lastSyncedAtNotes || 0,
-      bookConfig?.lastPushedAtConfig || 0,
-      bookConfig?.lastPushedAtNotes || 0,
-    ) || undefined;
+  // synced" for the same book. Selected as one number: the config itself
+  // changes on every progress save (updatedAt), which the header doesn't show.
+  const nativeLastSyncedAt = useBookDataStore((s) => {
+    const bookConfig = s.getConfig(bookKey);
+    return (
+      Math.max(
+        bookConfig?.lastSyncedAtConfig || 0,
+        bookConfig?.lastSyncedAtNotes || 0,
+        bookConfig?.lastPushedAtConfig || 0,
+        bookConfig?.lastPushedAtNotes || 0,
+      ) || undefined
+    );
+  });
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMetaHashDialogOpen, setIsMetaHashDialogOpen] = useState(false);
@@ -131,7 +145,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     // asked for the buttons and hides them there (#6222). `getIsSideBarVisible`
     // is why an open sidebar masked this — it short-circuits the same hide.
     const timeout = setTimeout(() => {
-      if (!getIsSideBarVisible()) {
+      if (!(getDirFromUILanguage() === 'rtl' ? getIsNotebookVisible() : getIsSideBarVisible())) {
         setTrafficLightVisibility(false);
       }
     }, 100);
@@ -170,7 +184,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
 
   useSpatialNavigation(headerRef, isHeaderVisible);
   const trafficLightInHeader =
-    appService?.hasTrafficLight && !trafficLightInFullscreen && !isSideBarVisible && isTopLeft;
+    appService?.hasTrafficLight && !trafficLightInFullscreen && !isTopLeftPanelVisible && isTopLeft;
   const windowButtonVisible =
     appService?.hasWindowBar && !isTrafficLightVisible && !trafficLightInHeader;
 
@@ -233,9 +247,16 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         role='banner'
         aria-label={_('Header Bar')}
         className={clsx(
-          `header-bar bg-base-100 absolute top-0 z-10 flex h-11 w-full items-center pr-4`,
-          `shadow-xs transition-[opacity,margin-top] duration-300`,
-          trafficLightInHeader ? 'pl-20' : isSideBarVisible ? 'ps-4' : 'ps-4 sm:ps-1.5',
+          `header-bar bg-base-100 absolute top-0 flex h-11 w-full items-center`,
+          // The desktop wrapper has no z-index, so at z-10 the open menu ties
+          // with the page chrome rendered later (the footer's tap strip) and
+          // loses where they overlap (#7966).
+          isDropdownOpen ? 'z-20' : 'z-10',
+          `shadow-xs eink:border-b eink:border-base-content transition-[opacity,margin-top] duration-300`,
+          // The traffic lights sit on the left: the header's start, or its end
+          // in an RTL UI.
+          trafficLightInHeader && !uiRtl ? 'pl-20' : isSideBarVisible ? 'ps-4' : 'ps-4 sm:ps-1.5',
+          trafficLightInHeader && uiRtl ? 'pl-20' : 'pe-4',
           appService?.hasRoundedWindow && 'rounded-window-top-right',
           !isSideBarVisible && appService?.hasRoundedWindow && 'rounded-window-top-left',
           isHoveredAnim && 'hover-bar-anim',
@@ -270,10 +291,11 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
               px-1.5 reserves the 6px each 44px halo extends past its 32px
               button, so the halos do not create a draggable scroll range. */}
           <div className='no-scrollbar flex h-full min-w-0 items-center gap-x-4 overflow-x-auto px-1.5 max-[350px]:gap-x-2'>
-            {/* Tablet portrait runs the mobile footer bar, whose TOC tab opens
-                this same sidebar — showing the toggle here too gave one action
-                two buttons (#5634). Phones are already covered by `sm:`. */}
-            {!isSideBarVisible && !forceMobileLayout && (
+            {/* Tablets keep the toggle top-left in every orientation, where
+                it sits on desktop, so it is not mistaken for Go to Library
+                (#7292). Phones are hidden by `sm:`; iPhone Duo keeps the
+                phone bars, whose TOC tab opens this sidebar (#5634). */}
+            {!isSideBarVisible && !(forceMobileLayout && isIPhoneDuo) && (
               <div className='hidden sm:flex'>
                 <SidebarToggler bookKey={bookKey} />
               </div>
@@ -286,7 +308,14 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
               <VscLibrary size={iconSize18} className='fill-base-content' />
             </button>
             <BookmarkToggler bookKey={bookKey} />
-            <TranslationToggler bookKey={bookKey} />
+            <DuoBookModeToggler bookKey={bookKey} />
+            {/* Last in the scroller, so it sits beside the Quick Action
+                button: the two instant tools stay together (#8044). */}
+            <Button
+              icon={<PiScribbleLoop size={iconSize18} />}
+              label={_('Instant {{action}}', { action: _('Draw') })}
+              onClick={() => eventDispatcher.dispatch('handwriting', { action: 'toggle', bookKey })}
+            />
           </div>
           {enableAnnotationQuickActions && (
             <Dropdown
@@ -348,6 +377,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
 
         <div className='header-tools-end bg-base-100 z-20 ms-auto flex h-full min-w-max items-center gap-x-4 ps-2 max-[350px]:gap-x-2'>
+          <TranslationToggler bookKey={bookKey} />
           <NotebookToggler bookKey={bookKey} />
           <Dropdown
             label={_('View Options')}
@@ -391,4 +421,6 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   );
 };
 
-export default HeaderBar;
+// Memoized: its props hold still while pages turn, so a turn's re-render of the
+// book cell skips the header and its buttons.
+export default React.memo(HeaderBar);

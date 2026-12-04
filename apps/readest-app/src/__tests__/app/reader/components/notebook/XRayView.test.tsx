@@ -1,0 +1,234 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  xray: null as unknown,
+  available: true,
+  openQuote: vi.fn(),
+  openMention: vi.fn(),
+  updateXRay: vi.fn(),
+  stopXRayUpdate: vi.fn(),
+  getBookMentions: vi.fn(),
+  spoilerFree: true,
+  envConfig: {},
+  saveViewSettings: vi.fn(),
+}));
+
+vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: h.envConfig }) }));
+vi.mock('@/helpers/settings', () => ({ saveViewSettings: h.saveViewSettings }));
+// No layout here: every item is in view.
+vi.mock('react-virtuoso', () => ({
+  Virtuoso: ({
+    totalCount,
+    itemContent,
+  }: {
+    totalCount: number;
+    itemContent: (index: number) => React.ReactNode;
+  }) =>
+    Array.from({ length: totalCount }, (_, index) => <div key={index}>{itemContent(index)}</div>),
+}));
+vi.mock('@/services/xray/xrayService', async () => {
+  const { create } = await import('zustand');
+  return {
+    useXRayStore: create(() => ({ updates: {}, revision: 0, lookup: null, isDocked: false })),
+    getBookXRay: async () => h.xray,
+    getBookMentions: h.getBookMentions,
+    isXRayAvailable: () => h.available,
+    useXRaySpoilerFree: () => h.spoilerFree,
+    openQuote: h.openQuote,
+    openMention: h.openMention,
+    updateXRay: h.updateXRay,
+    stopXRayUpdate: h.stopXRayUpdate,
+    clearBookXRay: vi.fn(),
+  };
+});
+
+import XRayStatus from '@/app/reader/components/annotator/XRayStatus';
+import XRayView from '@/app/reader/components/notebook/XRayView';
+import { XRay } from '@/services/xray/snapshot';
+import type { XRayData, XRayEntity } from '@/services/xray/types';
+import { useXRayStore } from '@/services/xray/xrayService';
+
+const entity = (name: string, patch: Partial<XRayEntity> = {}): XRayEntity => ({
+  name,
+  type: 'character',
+  aliases: [],
+  description: `${name} lives here`,
+  facts: [],
+  quotes: [],
+  ...patch,
+});
+const data: XRayData = {
+  entities: [
+    entity('Anna', { aliases: ['Mrs. Petrovna'] }),
+    entity('Boris'),
+    entity('Kazan', { type: 'location' }),
+  ],
+  relationships: [{ source: 'Anna', target: 'Boris', type: 'married to', quotes: [] }],
+  events: [{ summary: 'They met', quotes: [{ text: 'We met', cfi: 'cfi-met' }] }],
+};
+const renderView = async () => {
+  const view = render(<XRayView bookKey='hash-1' />);
+  await act(async () => {});
+  return view;
+};
+
+beforeEach(() => {
+  const xray = new XRay();
+  xray.add(data);
+  h.xray = xray;
+  h.available = true;
+  h.spoilerFree = true;
+  vi.clearAllMocks();
+  h.getBookMentions.mockResolvedValue({ count: 0, mentions: [] });
+  useXRayStore.setState({ updates: {}, revision: 0, lookup: null, isDocked: false });
+});
+afterEach(cleanup);
+
+describe('XRayView', () => {
+  it('takes the X-Ray lookups while it is on screen', async () => {
+    const { unmount } = await renderView();
+    expect(useXRayStore.getState().isDocked).toBe(true);
+    unmount();
+    expect(useXRayStore.getState().isDocked).toBe(false);
+  });
+
+  it('shows the entry of a pinned lookup, where it was mentioned, and what it links to', async () => {
+    const mention = { text: 'Anna came in.', section: 1, offset: 4 };
+    // Sentences that open with a quotation mark of their own, in three styles.
+    const spoken = ['“Anna!” he said.', "'Anna,' he said.", '»Anna«, sagte er.'].map(
+      (text, offset) => ({ text, section: 2, offset }),
+    );
+    h.getBookMentions.mockResolvedValue({ count: 12, mentions: [mention, ...spoken] });
+    useXRayStore.setState({ lookup: { word: 'mrs. petrovna', id: 1 } });
+    await renderView();
+    expect(screen.queryByText('Boris')).toBeNull();
+    expect(h.getBookMentions.mock.calls[0]![1]).toEqual(['Anna', 'Mrs. Petrovna']);
+    expect(screen.getByText('Mentions · 12')).toBeTruthy();
+    fireEvent.click(screen.getByText('“Anna came in.”'));
+    expect(h.openMention).toHaveBeenCalledWith('hash-1', mention);
+    for (const { text } of spoken) expect(screen.getByText(text)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Anna · married to · Boris' }));
+    await act(async () => {});
+    expect(screen.getByText('Boris lives here')).toBeTruthy();
+    expect(screen.queryByText('Anna lives here')).toBeNull();
+  });
+
+  it('shows a lookup once: opened again, it starts on the full list (#8228)', async () => {
+    useXRayStore.setState({ lookup: { word: 'Boris', id: 1 } });
+    const first = await renderView();
+    const search = () => screen.getByRole<HTMLInputElement>('searchbox');
+    expect(search().value).toBe('Boris');
+    fireEvent.change(search(), { target: { value: '' } });
+    first.unmount();
+
+    await renderView();
+    expect(search().value).toBe('');
+    expect(screen.getByText('Anna')).toBeTruthy();
+    expect(screen.getByText('Boris')).toBeTruthy();
+  });
+
+  it('before the X-Ray is read, shows the mentions of a lookup until the tab closes (#8228)', async () => {
+    h.xray = null;
+    useXRayStore.setState({ lookup: { word: 'Boris', id: 1 } });
+    const first = await renderView();
+    expect(h.getBookMentions.mock.calls.map((call) => call[1])).toEqual([['Boris']]);
+    first.unmount();
+
+    h.getBookMentions.mockClear();
+    await renderView();
+    expect(h.getBookMentions).not.toHaveBeenCalled();
+  });
+
+  it('browses by kind, and the timeline', async () => {
+    await renderView();
+    expect(screen.queryByText('Kazan')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Places 1' }));
+    expect(screen.getByText('Kazan')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Timeline 1' }));
+    expect(screen.getByText('They met')).toBeTruthy();
+    fireEvent.click(screen.getByText('“We met”'));
+    expect(h.openQuote).toHaveBeenCalledWith('hash-1', 'cfi-met');
+  });
+
+  it('offers to read the book, then to stop', async () => {
+    h.xray = null;
+    await renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Update X-Ray' }));
+    expect(h.updateXRay).toHaveBeenCalledWith('hash-1');
+    act(() => useXRayStore.setState({ updates: { hash: { running: true } } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(h.stopXRayUpdate).toHaveBeenCalledWith('hash-1');
+  });
+
+  // #8229: per book, the X-Ray can show the whole book instead of what was read.
+  it('keeps to what was read until Spoiler-Free is switched off for the book', async () => {
+    await renderView();
+    const spoilerFree = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Spoiler-Free' });
+    expect(spoilerFree.checked).toBe(true);
+    fireEvent.click(spoilerFree);
+    expect(h.saveViewSettings).toHaveBeenCalledWith(
+      h.envConfig,
+      'hash-1',
+      'xraySpoilerFree',
+      false,
+      true,
+      false,
+    );
+  });
+
+  it('moves off a section that Spoiler-Free leaves empty', async () => {
+    const whole = new XRay();
+    whole.add({ ...data, entities: [...data.entities, entity('Logos', { type: 'term' })] });
+    h.xray = whole;
+    await renderView();
+    fireEvent.click(screen.getByRole('button', { name: /^Terms/ }));
+    expect(screen.getByText('Logos')).toBeTruthy();
+
+    // Switched on, the X-Ray up to the page has no terms.
+    const read = new XRay();
+    read.add(data);
+    h.xray = read;
+    await act(async () => useXRayStore.setState({ revision: 1 }));
+    expect(screen.queryByRole('button', { name: /^Terms/ })).toBeNull();
+    expect(
+      screen.queryAllByRole('button', { pressed: true }).map((chip) => chip.textContent),
+    ).toEqual([expect.stringMatching(/^Characters/)]);
+    expect(screen.getByText('Anna')).toBeTruthy();
+  });
+
+  it('offers Spoiler-Free before anything is read, and says what Update reads', async () => {
+    h.xray = null;
+    h.spoilerFree = false;
+    await renderView();
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Spoiler-Free' }).checked).toBe(
+      false,
+    );
+    expect(screen.getByText('X-Ray reads the whole book, spoilers included.')).toBeTruthy();
+  });
+
+  it('asks for a translator when there is none', async () => {
+    h.xray = null;
+    h.available = false;
+    await renderView();
+    expect(screen.queryByRole('button', { name: 'Update X-Ray' })).toBeNull();
+    expect(
+      screen.getByText('Add an OpenAI-compatible translator in Custom Translators to use it.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('XRayStatus', () => {
+  it('offers the update above the mentions of a name not in the X-Ray', async () => {
+    const mentions = [1, 2, 3, 4, 5].map((n) => ({ text: `Clara ${n}.`, section: n, offset: 0 }));
+    h.getBookMentions.mockResolvedValue({ count: 5, mentions });
+    render(<XRayStatus bookKey='hash-1' word='Clara' />);
+    await act(async () => {});
+    const update = screen.getByRole('button', { name: 'Update X-Ray' });
+    const first = screen.getByText('“Clara 1.”');
+    expect(update.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

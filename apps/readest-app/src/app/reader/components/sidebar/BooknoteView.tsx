@@ -7,8 +7,8 @@ import { PiMagnifyingGlass, PiNotePencil } from 'react-icons/pi';
 import { RiBookmark3Line, RiBookmarkLine } from 'react-icons/ri';
 
 import { useEnv } from '@/context/EnvContext';
-import { useBookDataStore } from '@/store/bookDataStore';
-import { useReaderStore } from '@/store/readerStore';
+import { useBookConfig } from '@/store/bookDataStore';
+import { useBookProgress } from '@/store/readerProgressStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { saveSysSettings } from '@/helpers/settings';
@@ -53,13 +53,11 @@ const BooknoteView: React.FC<{
 }> = ({ type, bookKey, toc }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const { getConfig } = useBookDataStore();
   const { settings } = useSettingsStore();
-  const { getProgress } = useReaderStore();
   const { setActiveBooknoteType, setBooknoteResults, isSearchBarVisible, setSearchBarVisible } =
     useSidebarStore();
-  const config = getConfig(bookKey)!;
-  const progress = getProgress(bookKey);
+  const config = useBookConfig(bookKey)!;
+  const progress = useBookProgress(bookKey);
   const allNotes = config.booknotes ?? [];
 
   const [filterKind, setFilterKind] = useState<AnnotationFilterKind>('all');

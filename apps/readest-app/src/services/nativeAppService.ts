@@ -41,7 +41,7 @@ import type { Book } from '@/types/book';
 import { needsQueryRangeReads } from '@/utils/ua';
 import { SELFHOSTED } from '@/utils/supabase';
 import { getOSPlatform, isContentURI, isFileURI, isValidURL } from '@/utils/misc';
-import { getDirPath, getFilename } from '@/utils/path';
+import { getDirPath, getFilename, getPathFilename, getURLFilename } from '@/utils/path';
 import { NativeFile, RemoteFile } from '@/utils/file';
 import {
   copyURIToPath,
@@ -57,7 +57,9 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { BaseAppService } from './appService';
 import {
   buildCoverThumbnailRequests,
+  COVER_THUMBNAIL_CACHE_DIR,
   COVER_THUMBNAIL_READY_EVENT,
+  getCoverThumbnailFilename,
   type CoverThumbnailRequest,
   type CoverThumbnailReadyPayload,
 } from './coverThumbnailService';
@@ -314,11 +316,13 @@ export const nativeFileSystem: FileSystem = {
   async openFile(path: string, base: BaseDir, name?: string, fetcher?: typeof fetch) {
     const normalizedPath = OS_TYPE === 'ios' ? safeDecodePath(path) : path;
     const { fp, baseDir } = this.resolvePath(normalizedPath, base);
-    let fname = safeDecodePath(name || getFilename(fp));
     if (isValidURL(path)) {
+      const fname = name || getURLFilename(path);
       return await new RemoteFile(path, fname, '', Date.now(), fetcher ?? tauriFetch).open();
-    } else if (isContentURI(path) || (isFileURI(path) && OS_TYPE === 'ios')) {
-      fname = safeDecodePath(await basename(path));
+    }
+    if (isContentURI(path) || (isFileURI(path) && OS_TYPE === 'ios')) {
+      const isIOSFileURI = isFileURI(path) && OS_TYPE === 'ios';
+      const fname = isIOSFileURI ? getURLFilename(path) : safeDecodePath(await basename(path));
       if (path.includes('com.android.externalstorage')) {
         // If the URI is from shared internal storage (like /storage/emulated/0),
         // we can access it directly using the path — no need to copy.
@@ -328,7 +332,8 @@ export const nativeFileSystem: FileSystem = {
         // or file:// URIs is security scoped resource in iOS (e.g. from Files app),
         // we cannot access the file directly — so we copy it to a temporary cache location.
         const prefix = await this.getPrefix('Cache');
-        const dst = await join(prefix, `${crypto.randomUUID()}-${decodeURIComponent(fname)}`);
+        const copyName = isIOSFileURI ? fname : decodeURIComponent(fname);
+        const dst = await join(prefix, `${crypto.randomUUID()}-${copyName}`);
         const res = await copyURIToPath({ uri: path, dst });
         if (!res.success) {
           console.error('Failed to open file:', res);
@@ -336,7 +341,10 @@ export const nativeFileSystem: FileSystem = {
         }
         return await new NativeFile(dst, fname, baseDir ? baseDir : null).open();
       }
-    } else if (isFileURI(path)) {
+    }
+    const localPath = OS_TYPE === 'windows' ? fp.replace(/\\/g, '/') : fp;
+    const fname = name || (isFileURI(path) ? getURLFilename(path) : getPathFilename(localPath));
+    if (isFileURI(path)) {
       return await new NativeFile(fp, fname, baseDir ? baseDir : null).open();
     } else if (needsQueryRangeReads(OS_TYPE)) {
       // Android and Linux can't use the asset protocol for ranged reads —
@@ -611,10 +619,10 @@ export class NativeAppService extends BaseAppService {
   // CustomizeRootDir has a blocker on macOS App Store builds due to Security Scoped Resource restrictions.
   // See: https://github.com/tauri-apps/tauri/issues/3716
   override canCustomizeRootDir = DIST_CHANNEL !== 'appstore';
-  // Android builds — Play Store included — declare MANAGE_EXTERNAL_STORAGE, so
-  // absolute-path reads outside the app sandbox work once the user grants All
-  // Files Access. Apple offers no equivalent, so App Store builds stay gated.
-  override canReadExternalDir = DIST_CHANNEL !== 'appstore';
+  // iOS grants access to user-selected folders through the native document
+  // picker; the bridge persists security-scoped bookmarks across launches.
+  // Keep the macOS App Store restriction separate from that iOS path.
+  override canReadExternalDir = OS_TYPE === 'ios' || DIST_CHANNEL !== 'appstore';
   override supportsCoverThumbnailOptimization = true;
   // WKWebView ignores `CanvasRenderingContext2D.filter`, so the Apple
   // platforms stay gated; Windows, Android and Linux are all Chromium.
@@ -628,6 +636,7 @@ export class NativeAppService extends BaseAppService {
   private execDir?: string = undefined;
   private customRootDir?: string = undefined;
   private coverThumbnailListenerReady?: Promise<void>;
+  private coverThumbnailDir?: string;
   private pendingCoverThumbnailRequests = new Map<string, CoverThumbnailRequest>();
   private coverThumbnailFlushScheduled = false;
 
@@ -764,6 +773,23 @@ export class NativeAppService extends BaseAppService {
     });
   }
 
+  override async loadLibraryBooks(): Promise<Book[]> {
+    const [books, cacheDir] = await Promise.all([
+      super.loadLibraryBooks(),
+      this.fs.getPrefix('Cache'),
+    ]);
+    this.coverThumbnailDir = `${cacheDir}/${COVER_THUMBNAIL_CACHE_DIR}`;
+    return books;
+  }
+
+  // Where the worker writes this cover's thumbnail. Covers try it first, so a
+  // thumbnail from an earlier session shows from the first render without
+  // listing the cache (#8223); a missing one fails to load and is requested.
+  override getCoverThumbnailUrl(book: Book): string | null {
+    if (!this.coverThumbnailDir || !book.coverImageUrl) return null;
+    return convertFileSrc(`${this.coverThumbnailDir}/${getCoverThumbnailFilename(book)}`);
+  }
+
   private async submitCoverThumbnailRequests(covers: CoverThumbnailRequest[]) {
     if (covers.length === 0) return;
 
@@ -872,7 +898,11 @@ export class NativeAppService extends BaseAppService {
       // See the note in selectDirectory above.
       await this.allowPathsInScopes(decoded, false);
     }
-    return decoded;
+    // The iOS native copy decodes security-scoped file URLs itself. Returning
+    // the scoped path here would decode literal percent escapes twice.
+    return OS_TYPE === 'ios'
+      ? files.map((file, i) => (isFileURI(file) ? file : decoded[i]!))
+      : files;
   }
 
   /**
@@ -1030,7 +1060,7 @@ export class NativeAppService extends BaseAppService {
     const db = await NativeDatabaseService.open(`sqlite:${fullPath}`, opts);
     const { migrate } = await import('./database/migrate');
     const { getMigrations } = await import('./database/migrations');
-    await migrate(db, getMigrations(schema));
+    await migrate(db, getMigrations(schema), { key: fullPath });
     return db;
   }
 

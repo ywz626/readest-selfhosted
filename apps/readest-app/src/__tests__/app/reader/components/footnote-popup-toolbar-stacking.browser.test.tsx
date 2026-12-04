@@ -51,6 +51,7 @@ vi.mock('@/store/customFontStore', () => ({
 vi.mock('@/app/reader/hooks/useFoliateEvents', () => ({ useFoliateEvents: () => {} }));
 vi.mock('@/app/reader/utils/footnoteHeuristics', () => ({
   shouldCheckAsFootnote: () => false,
+  linksToDeclaredNote: () => false,
   isLinkTargetVisible: () => true,
 }));
 vi.mock('@/app/reader/utils/annotatorUtil', () => ({
@@ -82,6 +83,9 @@ vi.mock('foliate-js/footnotes.js', () => {
   }
   return { FootnoteHandler };
 });
+// Layout only: the X-Ray's names (#8227) bring in stores this event mock can't serve.
+vi.mock('@/app/reader/hooks/useXRayNames', () => ({ useXRayNames: () => {} }));
+
 vi.mock('@/utils/event', () => ({
   eventDispatcher: {
     on: (name: string, cb: (e: CustomEvent) => void) => {
@@ -231,5 +235,34 @@ describe('footnote popup in paragraph mode (#6995)', () => {
       (hit as HTMLElement).click();
     });
     expect(footnote.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('closed footnote popup (#7796)', () => {
+  /** The popup's band: the nearest ancestor that sets a z-index. */
+  const bandOf = (el: Element) => {
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      if (getComputedStyle(node).zIndex !== 'auto') return node;
+    }
+    throw new Error('no band');
+  };
+
+  // The band spans the whole book cell, scrolled mode's scrollbar included.
+  // Painted while closed, it kept Chromium from seeing the pointer on that
+  // overlay scrollbar, which then faded mid-drag and lost the drag.
+  test('its cell-wide band paints nothing until a note opens', () => {
+    render(<FootnotePopup bookKey='book-1' bookDoc={{} as BookDoc} />);
+    const footnote = footnoteContainer();
+    expect(footnote.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(bandOf(footnote)).visibility).toBe('hidden');
+
+    act(() => {
+      h.dispatchFootnote({ bookKey: 'book-1', element: anchor, footnote: NOTE });
+    });
+    expect(footnote.getAttribute('aria-hidden')).toBe('false');
+    expect(getComputedStyle(bandOf(footnote)).visibility).toBe('visible');
+    const box = footnote.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    expect(footnote.contains(hit)).toBe(true);
   });
 });

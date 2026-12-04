@@ -104,7 +104,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # Regenerate whenever pnpm-lock.yaml changes: the nix-deps-check workflow
     # fails on pull requests that change the lockfile and prints the expected
     # hash in its log.
-    hash = "sha256-4F16cw8beTTJkl0qds8TfMtM0G7Ta4r4jX7kKgW7FqM=";
+    hash = "sha256-+eVkMUK6ev7bxKNvE/TrIosLjs8m1+2O+cWBqsuVIyM=";
     pnpmInstallFlags = [
       # Increase number of fetch attempts to work around timeout issues on slow
       # networks: "TimeoutError: The operation was aborted due to timeout".
@@ -117,7 +117,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   };
 
   cargoRoot = "../..";
-  cargoHash = "sha256-jID/RwLjS7IrvbrlP46NlW227fJjgM6CdVtdXFA/9b0=";
+  cargoHash = "sha256-PAY4WF5zXYfaljXxz6+1sNkwlYIuGX3iwigmDusi+Lk=";
 
   buildAndTestSubdir = "src-tauri";
 
@@ -159,6 +159,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pnpmConfigHook
     pnpm_11
     pkg-config
+    rustPlatform.bindgenHook
     wrapGAppsHook3
     autoPatchelfHook
     # Chromium's GPU process dlopens the system GL/Vulkan drivers; on NixOS

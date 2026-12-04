@@ -181,7 +181,10 @@ const AIAssistantChat = ({
       historyAdapter={historyAdapter}
       onResetIndex={onResetIndex}
       isLoadingHistory={isLoadingHistory}
-      hasActiveConversation={!!activeConversationId}
+      // A saved chat with no messages yet shows the empty state and its message box.
+      hasActiveConversation={
+        !!activeConversationId && (storedMessages.length > 0 || isLoadingHistory)
+      }
       sourceStore={sourceStore}
       currentTurnId={currentTurnId}
       onSourceClick={onSourceClick}
@@ -383,7 +386,7 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
   const handleSourceClick = useCallback(
     (source: SourceItem) => {
       if (!source.cfi) return;
-      getView(bookKey)?.goTo(source.cfi);
+      getView(bookKey)?.goTo(source.cfi, { focus: true });
     },
     [bookKey, getView],
   );
@@ -500,7 +503,7 @@ const ReedyAgentAssistantBridge = ({ bookKey }: AIAssistantProps) => {
 
   const handleNavigate = useCallback(
     (cfi: string) => {
-      getView(bookKey)?.goTo(cfi);
+      getView(bookKey)?.goTo(cfi, { focus: true });
     },
     [bookKey, getView],
   );

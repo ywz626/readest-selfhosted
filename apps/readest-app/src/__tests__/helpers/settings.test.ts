@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 
 const getViewSettingsMock = vi.fn<(bookKey: string) => { isGlobal?: boolean } | undefined>(
@@ -262,5 +263,15 @@ describe('saveViewSettings', () => {
     expect(saveConfigMock).toHaveBeenCalledTimes(1);
     const saved = saveConfigMock.mock.calls[0]![2] as { updatedAt: number };
     expect(saved.updatedAt).toBe(1000);
+  });
+
+  test('a caller can save globally from a per-book scope', async () => {
+    // The app has one UI language; a per-book value was lost on the reload
+    // that a direction change triggers, so Arabic picked in a book never stuck.
+    getViewSettingsMock.mockImplementation(() => ({ isGlobal: false }));
+
+    await saveViewSettings(envConfig, 'book-1', 'uiLanguage', 'ar', false, false, true);
+
+    expect(useSettingsStore.getState().settings.globalViewSettings.uiLanguage).toBe('ar');
   });
 });

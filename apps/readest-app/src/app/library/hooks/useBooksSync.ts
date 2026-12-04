@@ -34,7 +34,7 @@ export const useBooksSync = () => {
   const { user } = useAuth();
   const { envConfig, appService } = useEnv();
   const { library, isSyncing, libraryLoaded } = useLibraryStore();
-  const { setLibrary, setIsSyncing, setSyncProgress } = useLibraryStore();
+  const { setLibrary, setIsSyncing, setIsPullingLibrary, setSyncProgress } = useLibraryStore();
   const { useSyncInited, syncedBooks, syncedConfigs, syncBooks, syncConfigs, lastSyncedAtBooks } =
     useSync();
   const isPullingRef = useRef(false);
@@ -205,7 +205,15 @@ export const useBooksSync = () => {
         if (runNativePull) {
           const library = useLibraryStore.getState().library;
           const since = (libraryLoaded && library.length === 0) || fullRefresh ? 0 : undefined;
-          nativeSynced = (await syncBooks([], 'pull', since)) ?? 0;
+          // The shelf shows nothing (deleted books stay in the library as tombstones). Not
+          // isSyncing: books arriving while it is set wait 10 s to be added.
+          const emptyShelf = libraryLoaded && library.every((book) => book.deletedAt);
+          if (emptyShelf) setIsPullingLibrary(true);
+          try {
+            nativeSynced = (await syncBooks([], 'pull', since)) ?? 0;
+          } finally {
+            if (emptyShelf) setIsPullingLibrary(false);
+          }
           // Progress is its own channel: without this the pull stops at book
           // rows and an offline open resumes from the stale local position.
           // Report it only for a user-triggered sync (verbose), not the mount /
@@ -231,7 +239,7 @@ export const useBooksSync = () => {
         releaseSyncLock();
       }
     },
-    [_, user, libraryLoaded, syncBooks, envConfig, releaseSyncLock, pullProgress],
+    [_, user, libraryLoaded, syncBooks, envConfig, releaseSyncLock, pullProgress, setIsPullingLibrary],
   );
 
   // eslint-disable-next-line react-hooks/exhaustive-deps

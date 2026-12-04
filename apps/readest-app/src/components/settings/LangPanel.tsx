@@ -13,14 +13,17 @@ import {
   getTranslators,
   isTranslatorAvailable,
 } from '@/services/translators';
-import { isTranslationAvailable } from '@/services/translators/utils';
+import {
+  BOOK_LANGUAGE,
+  isTranslationAvailable,
+  resolveTargetLang,
+} from '@/services/translators/utils';
 import { DEFAULT_PROMPT_ID, isCustomTranslatorName } from '@/services/translators/custom';
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
 import { getLocale } from '@/utils/misc';
 import { isCustomTranslatorAllowed } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
-import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { TRANSLATED_LANGS, TRANSLATOR_LANGS } from '@/services/constants';
 import { ConvertChineseVariant, TranslationFont, TranslationFontStyle } from '@/types/book';
 import { SettingsPanelPanelProp } from './SettingsDialog';
@@ -51,8 +54,10 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   const { getBookData } = useBookDataStore();
   const view = getView(bookKey);
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
+  // The app has one UI language; a book may still hold one picked in it before.
+  const appUILanguage = settings.globalViewSettings.uiLanguage;
 
-  const [uiLanguage, setUILanguage] = useState(viewSettings.uiLanguage);
+  const [uiLanguage, setUILanguage] = useState(appUILanguage);
   const [translationEnabled, setTranslationEnabled] = useState(viewSettings.translationEnabled);
   const [translationProvider, setTranslationProvider] = useState(viewSettings.translationProvider);
   const [translateTargetLang, setTranslateTargetLang] = useState(viewSettings.translateTargetLang);
@@ -95,23 +100,6 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     translateTargetLang,
   );
 
-  // Android Back / Esc: when a sub-page is open, intercept and step back to the
-  // language list instead of letting <Dialog>'s listener close the whole
-  // Settings dialog. See the matching comment in FontPanel.tsx for the
-  // LIFO-dispatch reasoning.
-  useKeyDownActions({
-    enabled: showCustomDictionaries,
-    onCancel: () => setShowCustomDictionaries(false),
-  });
-  useKeyDownActions({
-    enabled: showCustomTranslators,
-    onCancel: () => setShowCustomTranslators(false),
-  });
-  useKeyDownActions({
-    enabled: showWordLens,
-    onCancel: () => setShowWordLens(false),
-  });
-
   // Deep-link: callers (e.g. the dictionary popup's manage icon) can set
   // activeSettingsItemId to `'settings.language.dictionaries.manage'` to
   // jump straight into the Manage Dictionaries sub-page on open. Clear the
@@ -149,7 +137,7 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   }, []);
 
   const getCurrentUILangOption = () => {
-    const uiLanguage = viewSettings.uiLanguage;
+    const uiLanguage = appUILanguage;
     return {
       value: uiLanguage,
       label:
@@ -205,9 +193,7 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   const isLLMProvider =
     hasPremium &&
     isCustomTranslatorName(translationProvider) &&
-    customTranslators.some(
-      (t) => `custom:${t.id}` === translationProvider && t.type === 'openai-compatible',
-    );
+    customTranslators.some((t) => `custom:${t.id}` === translationProvider && t.type !== 'deepl');
 
   const getPromptOptions = () => [
     { value: DEFAULT_PROMPT_ID, label: _('Default') },
@@ -251,9 +237,14 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     { value: '1.3', label: _('Extra Large') },
   ];
 
+  const getTargetLangOptions = () => {
+    const [systemLanguage, ...langs] = getLangOptions(TRANSLATOR_LANGS);
+    return [systemLanguage!, { value: BOOK_LANGUAGE, label: _('Book Language') }, ...langs];
+  };
+
   const getCurrentTargetLangOption = () => {
     const value = translateTargetLang;
-    const availableOptions = getLangOptions(TRANSLATOR_LANGS);
+    const availableOptions = getTargetLangOptions();
     return availableOptions.find((o) => o.value === value) || availableOptions[0]!;
   };
 
@@ -280,10 +271,10 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
   };
 
   useEffect(() => {
-    if (uiLanguage === viewSettings.uiLanguage) return;
-    const sameDir = getDirFromLanguage(uiLanguage) === getDirFromLanguage(viewSettings.uiLanguage);
+    if (uiLanguage === appUILanguage) return;
+    const sameDir = getDirFromLanguage(uiLanguage) === getDirFromLanguage(appUILanguage);
     applyUILanguage(uiLanguage);
-    saveViewSettings(envConfig, bookKey, 'uiLanguage', uiLanguage, false, false).then(() => {
+    saveViewSettings(envConfig, bookKey, 'uiLanguage', uiLanguage, false, false, true).then(() => {
       if (!sameDir) window.location.reload();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -426,7 +417,9 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     return (
       <div className='w-full'>
         <CustomTranslators
-          targetLang={translateTargetLang || getLocale()}
+          targetLang={
+            resolveTargetLang(translateTargetLang, getBookData(bookKey)?.book) || getLocale()
+          }
           onBack={() => setShowCustomTranslators(false)}
         />
       </div>
@@ -524,7 +517,7 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
             value={getCurrentTargetLangOption().value}
             onChange={handleSelectTargetLang}
             ariaLabel={_('Translate To')}
-            options={getLangOptions(TRANSLATOR_LANGS)}
+            options={getTargetLangOptions()}
           />
         </SettingsRow>
         <NavigationRow

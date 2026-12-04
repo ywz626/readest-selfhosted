@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 const getModule = async () => {
@@ -89,12 +90,17 @@ describe('No identical keybinding lists across actions (#3675)', () => {
   // class of bug as #3675.
   const KNOWN_PAIRS: ReadonlySet<string> = new Set([
     'onSearchSelection,onShowSearchBar', // ctrl+f / cmd+f
+    // n: Next Match only while a vim find is live; listed ahead of Toggle
+    // Notebook in one shortcut listener and falls through otherwise (#7281).
+    'onToggleNotebook,onVimNextMatch',
   ]);
 
   it('should not have two actions with exactly the same key list', async () => {
     const shortcuts = await getDefaults();
     const keyListToActions = new Map<string, string[]>();
     for (const [name, entry] of Object.entries(shortcuts)) {
+      // Unbound actions share no key.
+      if (entry.keys.length === 0) continue;
       const id = [...entry.keys].sort().join(',').toLowerCase();
       const actions = keyListToActions.get(id) ?? [];
       actions.push(name);
@@ -298,6 +304,7 @@ describe('Default bindings that always fire', () => {
     'onTTSGoNextParagraph',
     'onTTSGoPreviousParagraph',
     'onTTSHighlightSentence',
+    'onTTSHighlightParagraph',
     'onReloadPage',
     'onGoLeft',
     'onGoRight',
