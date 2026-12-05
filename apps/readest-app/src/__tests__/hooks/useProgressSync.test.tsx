@@ -1061,15 +1061,16 @@ describe('useProgressSync — duplicate copies (#7092)', () => {
     updatedAt,
   });
 
-  test.each([
-    1999, 2000,
-  ])('ignores a sibling no newer than this file’s cloud save (%i)', async (updatedAt) => {
-    h.state.syncedConfigs = [sibling(updatedAt), exact()];
-    renderHook(() => useProgressSync('h1-view1'));
-    await advance(0);
+  test.each([1999, 2000])(
+    'ignores a sibling no newer than this file’s cloud save (%i)',
+    async (updatedAt) => {
+      h.state.syncedConfigs = [sibling(updatedAt), exact()];
+      renderHook(() => useProgressSync('h1-view1'));
+      await advance(0);
 
-    expect(h.view.goToFraction).not.toHaveBeenCalled();
-  });
+      expect(h.view.goToFraction).not.toHaveBeenCalled();
+    },
+  );
 
   test('ignores a sibling older than a local save even when it beats the cloud save', async () => {
     h.state.syncedConfigs = [exact(500), sibling(999)];

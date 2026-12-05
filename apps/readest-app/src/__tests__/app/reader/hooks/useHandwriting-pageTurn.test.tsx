@@ -116,35 +116,35 @@ describe('useHandwriting after a page turn', () => {
 });
 
 describe('useHandwriting finger navigation', () => {
-  it.each([
-    false,
-    true,
-  ])('routes a finger swipe through drawing mode (scrolled=%s)', async (scrolled) => {
-    const { view } = mountView();
-    const goRight = vi.fn();
-    const next = vi.fn();
-    Object.assign(view, { goRight, next });
-    h.readerState.getView = () => view;
-    h.readerState.getViewSettings = () => ({ scrolled });
-    const { result } = renderHook(() => useHandwriting('book-1'));
-    const canvas = document.createElement('div');
-    canvas.setPointerCapture = vi.fn();
-    await act(() => result.current.attach(canvas));
-    const pointer = (type: string, pointerType: string, x: number, y: number) => {
-      const event = new Event(type);
-      Object.assign(event, { pointerId: 1, pointerType, clientX: x, clientY: y });
-      canvas.dispatchEvent(event);
-    };
-    act(() => {
-      pointer('pointerover', 'pen', 0, 0);
-      pointer('pointerdown', 'touch', 200, 200);
-      pointer('pointerup', 'touch', scrolled ? 200 : 100, scrolled ? 100 : 200);
-    });
-    expect(scrolled ? next : goRight).toHaveBeenCalledOnce();
-    expect(result.current.layers.flatMap((layer) => layer.strokes)).toEqual([]);
-    await act(() => result.current.detach());
-    h.readerState.getViewSettings = () => ({ scrolled: false });
-  });
+  it.each([false, true])(
+    'routes a finger swipe through drawing mode (scrolled=%s)',
+    async (scrolled) => {
+      const { view } = mountView();
+      const goRight = vi.fn();
+      const next = vi.fn();
+      Object.assign(view, { goRight, next });
+      h.readerState.getView = () => view;
+      h.readerState.getViewSettings = () => ({ scrolled });
+      const { result } = renderHook(() => useHandwriting('book-1'));
+      const canvas = document.createElement('div');
+      canvas.setPointerCapture = vi.fn();
+      await act(() => result.current.attach(canvas));
+      const pointer = (type: string, pointerType: string, x: number, y: number) => {
+        const event = new Event(type);
+        Object.assign(event, { pointerId: 1, pointerType, clientX: x, clientY: y });
+        canvas.dispatchEvent(event);
+      };
+      act(() => {
+        pointer('pointerover', 'pen', 0, 0);
+        pointer('pointerdown', 'touch', 200, 200);
+        pointer('pointerup', 'touch', scrolled ? 200 : 100, scrolled ? 100 : 200);
+      });
+      expect(scrolled ? next : goRight).toHaveBeenCalledOnce();
+      expect(result.current.layers.flatMap((layer) => layer.strokes)).toEqual([]);
+      await act(() => result.current.detach());
+      h.readerState.getViewSettings = () => ({ scrolled: false });
+    },
+  );
 });
 
 describe('useHandwriting horizontal scrolling', () => {

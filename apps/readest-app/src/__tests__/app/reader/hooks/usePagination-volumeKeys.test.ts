@@ -109,27 +109,27 @@ afterEach(() => {
 });
 
 describe('usePagination volume keys with reader controls (#7246)', () => {
-  test.each([
-    'book-1',
-    'other-book',
-  ])('releases interception for visible toolbars (%s) and restores it when hidden', async (hoveredBookKey) => {
-    const view = makeView();
-    const { rerender } = setupWithView(view);
-    h.hoveredBookKey = hoveredBookKey;
-    rerender();
+  test.each(['book-1', 'other-book'])(
+    'releases interception for visible toolbars (%s) and restores it when hidden',
+    async (hoveredBookKey) => {
+      const view = makeView();
+      const { rerender } = setupWithView(view);
+      h.hoveredBookKey = hoveredBookKey;
+      rerender();
 
-    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(false);
-    await pressVolumeKey('VolumeUp');
-    await pressVolumeKey('VolumeDown');
-    expect(view.prev).not.toHaveBeenCalled();
-    expect(view.next).not.toHaveBeenCalled();
+      expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(false);
+      await pressVolumeKey('VolumeUp');
+      await pressVolumeKey('VolumeDown');
+      expect(view.prev).not.toHaveBeenCalled();
+      expect(view.next).not.toHaveBeenCalled();
 
-    h.hoveredBookKey = '';
-    rerender();
-    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(true);
-    await pressVolumeKey('VolumeDown');
-    expect(view.next).toHaveBeenCalledOnce();
-  });
+      h.hoveredBookKey = '';
+      rerender();
+      expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(true);
+      await pressVolumeKey('VolumeDown');
+      expect(view.next).toHaveBeenCalledOnce();
+    },
+  );
 
   test('does not page before the toolbar visibility rerender', async () => {
     const view = makeView();

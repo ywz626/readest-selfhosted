@@ -82,81 +82,85 @@ describe('ignoring leading English articles in title sorting', () => {
     ]);
   });
 
-  it.each([
-    'grid',
-    'list',
-    'carousel',
-  ] as const)('applies to books in %s shelves and groups', (layout) => {
-    const definition = {
-      ...createBookshelf('Articles'),
-      layout,
-      sort: { by: 'title' as const, ascending: true, thenBy: 'none' as const, thenAscending: true },
-    };
-    const result = evaluateBookshelves(makeBooks(titles), [definition], 'en')[0]!;
-    const settings = { libraryGroupBy: LibraryGroupByType.None };
-    expect(
-      presentBookshelf(result, settings, 'en').map((item) => 'title' in item && item.title),
-    ).toEqual(expected);
+  it.each(['grid', 'list', 'carousel'] as const)(
+    'applies to books in %s shelves and groups',
+    (layout) => {
+      const definition = {
+        ...createBookshelf('Articles'),
+        layout,
+        sort: {
+          by: 'title' as const,
+          ascending: true,
+          thenBy: 'none' as const,
+          thenAscending: true,
+        },
+      };
+      const result = evaluateBookshelves(makeBooks(titles), [definition], 'en')[0]!;
+      const settings = { libraryGroupBy: LibraryGroupByType.None };
+      expect(
+        presentBookshelf(result, settings, 'en').map((item) => 'title' in item && item.title),
+      ).toEqual(expected);
 
-    const grouped = presentBookshelf(
-      result,
-      { ...settings, libraryGroupBy: LibraryGroupByType.Author },
-      'en',
-    );
-    const group = grouped[0]!;
-    expect('books' in group && group.books.map((book) => book.title)).toEqual(expected);
-    expect(
-      presentBookshelf(
+      const grouped = presentBookshelf(
         result,
         { ...settings, libraryGroupBy: LibraryGroupByType.Author },
         'en',
-        undefined,
-        'id' in group ? group.id : '',
-      ).map((item) => 'title' in item && item.title),
-    ).toEqual(expected);
-  });
+      );
+      const group = grouped[0]!;
+      expect('books' in group && group.books.map((book) => book.title)).toEqual(expected);
+      expect(
+        presentBookshelf(
+          result,
+          { ...settings, libraryGroupBy: LibraryGroupByType.Author },
+          'en',
+          undefined,
+          'id' in group ? group.id : '',
+        ).map((item) => 'title' in item && item.title),
+      ).toEqual(expected);
+    },
+  );
 
   // #7786: a group named "The Collection" sorts under C, as a book with that title would.
-  it.each([
-    false,
-    true,
-  ])('ignores a leading article in group names too (saved order: %s)', (withOrder) => {
-    const books = makeBooks([
-      'The Great Gatsby',
-      'Dune',
-      'An American Tragedy',
-      'A Tale of Two Cities',
-      'Ender',
-    ]);
-    books[1]!.groupName = 'The Collection';
-    books[4]!.groupName = 'Fables';
-    const definition = {
-      ...createBookshelf('Articles'),
-      sort: {
-        by: 'title' as const,
-        ascending: true,
-        thenBy: 'none' as const,
-        thenAscending: true,
-      },
-    };
-    const order = withOrder ? [{ by: LibrarySortByType.Title, ascending: true }] : undefined;
-    const result = evaluateBookshelves(books, [definition], 'en')[0]!;
-    expect(
-      presentBookshelf(
-        result,
-        { libraryGroupBy: LibraryGroupByType.Group },
-        'en',
-        undefined,
-        '',
-        undefined,
-        order,
-      ).map((item) => ('books' in item ? item.name : item.title)),
-    ).toEqual([
-      'An American Tragedy',
-      'The Collection',
-      'Fables',
-      'The Great Gatsby',
-      'A Tale of Two Cities',
-    ]);
-  });
+  it.each([false, true])(
+    'ignores a leading article in group names too (saved order: %s)',
+    (withOrder) => {
+      const books = makeBooks([
+        'The Great Gatsby',
+        'Dune',
+        'An American Tragedy',
+        'A Tale of Two Cities',
+        'Ender',
+      ]);
+      books[1]!.groupName = 'The Collection';
+      books[4]!.groupName = 'Fables';
+      const definition = {
+        ...createBookshelf('Articles'),
+        sort: {
+          by: 'title' as const,
+          ascending: true,
+          thenBy: 'none' as const,
+          thenAscending: true,
+        },
+      };
+      const order = withOrder ? [{ by: LibrarySortByType.Title, ascending: true }] : undefined;
+      const result = evaluateBookshelves(books, [definition], 'en')[0]!;
+      expect(
+        presentBookshelf(
+          result,
+          { libraryGroupBy: LibraryGroupByType.Group },
+          'en',
+          undefined,
+          '',
+          undefined,
+          order,
+        ).map((item) => ('books' in item ? item.name : item.title)),
+      ).toEqual([
+        'An American Tragedy',
+        'The Collection',
+        'Fables',
+        'The Great Gatsby',
+        'A Tale of Two Cities',
+      ]);
+    },
+  );
 });

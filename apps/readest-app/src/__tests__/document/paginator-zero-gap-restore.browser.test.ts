@@ -77,34 +77,40 @@ describe('Paginator with zero side margins and gap', () => {
 
   // Phone widths. At each, some text node ends a justified line a fraction of
   // a pixel past the column edge.
-  it.each([
-    393, 400, 412,
-  ])("restores every page's relocate range to that page at %ipx (#7631)", async (width) => {
-    paginator = document.createElement('foliate-paginator') as Renderer;
-    Object.assign(paginator.style, { width: `${width}px`, height: '600px', position: 'absolute' });
-    paginator.setAttribute('margin-left', '0px');
-    paginator.setAttribute('margin-right', '0px');
-    paginator.setAttribute('gap', '0%');
-    paginator.setAttribute('max-column-count', '1');
-    document.body.appendChild(paginator);
-    paginator.open(makeBook() as unknown as Parameters<Renderer['open']>[0]);
-    await paginator.goTo({ index: 0, anchor: 0 });
-    expect(paginator.pages).toBeGreaterThan(6);
-
-    const pages: number[] = [];
-    const restored: number[] = [];
-    for (let i = 1; i < paginator.pages - 1; i++) {
-      const [{ range }] = await Promise.all([nextPageRelocate(paginator), paginator.next()]);
-      pages.push(paginator.page);
-      // Reopening the book starts elsewhere, resolves the saved CFI to this
-      // range and goes there.
+  it.each([393, 400, 412])(
+    "restores every page's relocate range to that page at %ipx (#7631)",
+    async (width) => {
+      paginator = document.createElement('foliate-paginator') as Renderer;
+      Object.assign(paginator.style, {
+        width: `${width}px`,
+        height: '600px',
+        position: 'absolute',
+      });
+      paginator.setAttribute('margin-left', '0px');
+      paginator.setAttribute('margin-right', '0px');
+      paginator.setAttribute('gap', '0%');
+      paginator.setAttribute('max-column-count', '1');
+      document.body.appendChild(paginator);
+      paginator.open(makeBook() as unknown as Parameters<Renderer['open']>[0]);
       await paginator.goTo({ index: 0, anchor: 0 });
-      expect(paginator.page).toBe(0);
-      await paginator.goTo({ index: 0, anchor: () => range });
-      restored.push(paginator.page);
-    }
-    expect(restored).toEqual(pages);
-    // Every turn reached the next page, so every page was checked.
-    expect(pages).toEqual(pages.map((_, i) => i + 1));
-  }, 30000);
+      expect(paginator.pages).toBeGreaterThan(6);
+
+      const pages: number[] = [];
+      const restored: number[] = [];
+      for (let i = 1; i < paginator.pages - 1; i++) {
+        const [{ range }] = await Promise.all([nextPageRelocate(paginator), paginator.next()]);
+        pages.push(paginator.page);
+        // Reopening the book starts elsewhere, resolves the saved CFI to this
+        // range and goes there.
+        await paginator.goTo({ index: 0, anchor: 0 });
+        expect(paginator.page).toBe(0);
+        await paginator.goTo({ index: 0, anchor: () => range });
+        restored.push(paginator.page);
+      }
+      expect(restored).toEqual(pages);
+      // Every turn reached the next page, so every page was checked.
+      expect(pages).toEqual(pages.map((_, i) => i + 1));
+    },
+    30000,
+  );
 });

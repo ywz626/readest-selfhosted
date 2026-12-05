@@ -319,36 +319,35 @@ describe('forgetCloudProviderConnection (#7799)', () => {
       },
       forgotten: { endpoint: '', region: 'auto', bucket: '', accessKeyId: '', secretAccessKey: '' },
     },
-  ])('resets the $kind connection, uploads the reset, and tells other windows', async ({
-    kind,
-    saved,
-    forgotten,
-  }) => {
-    const perDevice = { enabled: false, deviceId: 'dev-1', syncBooks: false, lastSyncedAt: 42 };
-    useSettingsStore.setState({
-      settings: { version: 1, [kind]: { ...perDevice, ...saved } } as unknown as SystemSettings,
-    });
-    mockBroadcastGlobalSettings.mockClear();
-    // The publish reads the cleared connection back from the store.
-    let storeWhenPublished: unknown;
-    vi.mocked(publishConnectionForget).mockImplementation(async () => {
-      storeWhenPublished = useSettingsStore.getState().settings[kind];
-    });
-    const saveSettings = vi.fn().mockResolvedValue(undefined);
-    const envConfig = {
-      getAppService: vi.fn().mockResolvedValue({ saveSettings }),
-    } as unknown as EnvConfigType;
+  ])(
+    'resets the $kind connection, uploads the reset, and tells other windows',
+    async ({ kind, saved, forgotten }) => {
+      const perDevice = { enabled: false, deviceId: 'dev-1', syncBooks: false, lastSyncedAt: 42 };
+      useSettingsStore.setState({
+        settings: { version: 1, [kind]: { ...perDevice, ...saved } } as unknown as SystemSettings,
+      });
+      mockBroadcastGlobalSettings.mockClear();
+      // The publish reads the cleared connection back from the store.
+      let storeWhenPublished: unknown;
+      vi.mocked(publishConnectionForget).mockImplementation(async () => {
+        storeWhenPublished = useSettingsStore.getState().settings[kind];
+      });
+      const saveSettings = vi.fn().mockResolvedValue(undefined);
+      const envConfig = {
+        getAppService: vi.fn().mockResolvedValue({ saveSettings }),
+      } as unknown as EnvConfigType;
 
-    const next = await forgetCloudProviderConnection(envConfig, kind);
+      const next = await forgetCloudProviderConnection(envConfig, kind);
 
-    expect(publishConnectionForget).toHaveBeenCalledWith(kind);
-    expect(storeWhenPublished).toMatchObject(forgotten);
-    expect(next[kind]).toEqual({ ...perDevice, ...forgotten });
-    expect(useSettingsStore.getState().settings).toBe(next);
-    expect(saveSettings).toHaveBeenCalledWith(next);
-    expect(mockBroadcastGlobalSettings).toHaveBeenCalledWith(next, {
-      includeCloudSyncProviders: true,
-      forgottenConnection: kind,
-    });
-  });
+      expect(publishConnectionForget).toHaveBeenCalledWith(kind);
+      expect(storeWhenPublished).toMatchObject(forgotten);
+      expect(next[kind]).toEqual({ ...perDevice, ...forgotten });
+      expect(useSettingsStore.getState().settings).toBe(next);
+      expect(saveSettings).toHaveBeenCalledWith(next);
+      expect(mockBroadcastGlobalSettings).toHaveBeenCalledWith(next, {
+        includeCloudSyncProviders: true,
+        forgottenConnection: kind,
+      });
+    },
+  );
 });

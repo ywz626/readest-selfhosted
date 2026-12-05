@@ -195,34 +195,33 @@ describe('useBookTransferActions upload with Books sync off', () => {
 });
 
 describe('useBookTransferActions download routing (issue #5062)', () => {
-  it.each([
-    'webdav',
-    'gdrive',
-    's3',
-    'onedrive',
-    'icloud',
-  ] as const)('downloads selected books silently from %s with Readest Cloud off (#6715)', async (provider) => {
-    routing.readestEnabled = false;
-    routing.backends = [provider];
-    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-    const { result, updateBook } = setup();
-    const books = [
-      makeBook({ uploadedAt: 12345 }),
-      makeBook({ hash: 'book-2', uploadedAt: 12345 }),
-    ];
+  it.each(['webdav', 'gdrive', 's3', 'onedrive', 'icloud'] as const)(
+    'downloads selected books silently from %s with Readest Cloud off (#6715)',
+    async (provider) => {
+      routing.readestEnabled = false;
+      routing.backends = [provider];
+      const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
+      const { result, updateBook } = setup();
+      const books = [
+        makeBook({ uploadedAt: 12345 }),
+        makeBook({ hash: 'book-2', uploadedAt: 12345 }),
+      ];
 
-    const results = await Promise.all(
-      books.map((book) => result.current.handleBookDownload(book, { queued: true, silent: true })),
-    );
+      const results = await Promise.all(
+        books.map((book) =>
+          result.current.handleBookDownload(book, { queued: true, silent: true }),
+        ),
+      );
 
-    expect(results).toEqual([true, true]);
-    for (const book of books) {
-      expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
-      expect(updateBook).toHaveBeenCalledWith(envConfig, book);
-    }
-    expect(queueDownload).not.toHaveBeenCalled();
-    expect(dispatchSpy.mock.calls.filter(([event]) => event === 'toast')).toHaveLength(0);
-  });
+      expect(results).toEqual([true, true]);
+      for (const book of books) {
+        expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
+        expect(updateBook).toHaveBeenCalledWith(envConfig, book);
+      }
+      expect(queueDownload).not.toHaveBeenCalled();
+      expect(dispatchSpy.mock.calls.filter(([event]) => event === 'toast')).toHaveLength(0);
+    },
+  );
   it('tries file mirrors first because uploadedAt does not identify which provider has the book (#5009)', async () => {
     routing.readestEnabled = true;
     routing.backends = ['webdav'];

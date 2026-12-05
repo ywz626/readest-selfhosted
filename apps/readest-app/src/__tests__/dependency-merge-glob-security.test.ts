@@ -43,16 +43,13 @@ for (const entry of ['dist/cjs.js', 'dist/umd.js']) {
       expect(result.debug).toBe(false);
     });
 
-    it.each([
-      null,
-      undefined,
-      false,
-      0,
-      'placeholder',
-    ])('keeps nested prototypes safe when the target is %s', (session) => {
-      const result = merge({ session }, { session: poison() });
-      expectSafe(result.session);
-    });
+    it.each([null, undefined, false, 0, 'placeholder'])(
+      'keeps nested prototypes safe when the target is %s',
+      (session) => {
+        const result = merge({ session }, { session: poison() });
+        expectSafe(result.session);
+      },
+    );
 
     it('rejects __proto__ in the target copy loop', () => {
       const result = merge(poison(), { debug: false });

@@ -164,28 +164,28 @@ describe('voice previews', () => {
     segments: [seg('p0', text, voice)],
   });
 
-  it.each([
-    'free',
-    'plus',
-  ])('lets a signed-in %s reader hear any offered voice, as its own listening client', async (plan) => {
-    m.getSubscriptionPlan.mockReturnValue(plan);
-    streams([{ id: 'p0', audio: 'AAA', boundaries: B }, { done: true }]);
-    const res = await POST(post(preview()));
-    expect(res.status).toBe(200);
-    await lines(res);
-    expect(m.service.admitWindow).toHaveBeenCalledWith({
-      token: expect.any(String),
-      userId: 'user-1',
-      clientId: 'phone:preview',
-      lane: 'listen',
-    });
-    expect(m.trackUsage).toHaveBeenCalledWith(
-      'user-1',
-      'tts_chars',
-      33,
-      expect.objectContaining({ lane: 'preview' }),
-    );
-  });
+  it.each(['free', 'plus'])(
+    'lets a signed-in %s reader hear any offered voice, as its own listening client',
+    async (plan) => {
+      m.getSubscriptionPlan.mockReturnValue(plan);
+      streams([{ id: 'p0', audio: 'AAA', boundaries: B }, { done: true }]);
+      const res = await POST(post(preview()));
+      expect(res.status).toBe(200);
+      await lines(res);
+      expect(m.service.admitWindow).toHaveBeenCalledWith({
+        token: expect.any(String),
+        userId: 'user-1',
+        clientId: 'phone:preview',
+        lane: 'listen',
+      });
+      expect(m.trackUsage).toHaveBeenCalledWith(
+        'user-1',
+        'tts_chars',
+        33,
+        expect.objectContaining({ lane: 'preview' }),
+      );
+    },
+  );
 
   it('still needs a signed-in reader and an offered voice', async () => {
     m.getSubscriptionPlan.mockReturnValue('free');

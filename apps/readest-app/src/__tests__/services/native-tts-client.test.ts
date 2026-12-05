@@ -135,51 +135,51 @@ describe('NativeTTSClient event delivery', () => {
     await second.return();
   });
 
-  test.each([
-    'end',
-    'error',
-  ] as const)('delivers %s even when speech-dispatcher finishes before the speak reply', async (terminal) => {
-    vi.useFakeTimers();
-    let onEvent!: (event: TTSMessageEvent & { utteranceId: string }) => void;
-    vi.mocked(addPluginListener).mockImplementationOnce(async (_plugin, _event, callback) => {
-      onEvent = callback;
-      return listener;
-    });
-    vi.mocked(invoke).mockImplementation(async (command) => {
-      if (command === 'plugin:native-tts|init') return { success: true };
-      if (command === 'plugin:native-tts|get_all_voices') {
-        return { voices: [{ id: 'speechd:espeak-ng:English', name: 'English', lang: 'en' }] };
+  test.each(['end', 'error'] as const)(
+    'delivers %s even when speech-dispatcher finishes before the speak reply',
+    async (terminal) => {
+      vi.useFakeTimers();
+      let onEvent!: (event: TTSMessageEvent & { utteranceId: string }) => void;
+      vi.mocked(addPluginListener).mockImplementationOnce(async (_plugin, _event, callback) => {
+        onEvent = callback;
+        return listener;
+      });
+      vi.mocked(invoke).mockImplementation(async (command) => {
+        if (command === 'plugin:native-tts|init') return { success: true };
+        if (command === 'plugin:native-tts|get_all_voices') {
+          return { voices: [{ id: 'speechd:espeak-ng:English', name: 'English', lang: 'en' }] };
+        }
+        if (command === 'plugin:native-tts|speak') {
+          onEvent({ utteranceId: '1', code: 'boundary' });
+          onEvent({ utteranceId: '1', code: terminal });
+          return { utteranceId: '1' };
+        }
+        return undefined;
+      });
+      const client = new NativeTTSClient();
+      await client.init();
+      const events: TTSMessageEvent[] = [];
+      const abort = new AbortController();
+      const speaking = (async () => {
+        for await (const event of client.speakMark(
+          { name: 'sentence-1', text: 'Hello.', language: 'en', offset: 0 },
+          false,
+          abort.signal,
+        )) {
+          events.push(event);
+        }
+      })();
+      await vi.advanceTimersByTimeAsync(200);
+      try {
+        expect(events.map((event) => event.code)).toEqual(['boundary', terminal]);
+        expect(events.every((event) => event.mark === 'sentence-1')).toBe(true);
+      } finally {
+        abort.abort();
+        await vi.advanceTimersByTimeAsync(1500);
+        await speaking;
       }
-      if (command === 'plugin:native-tts|speak') {
-        onEvent({ utteranceId: '1', code: 'boundary' });
-        onEvent({ utteranceId: '1', code: terminal });
-        return { utteranceId: '1' };
-      }
-      return undefined;
-    });
-    const client = new NativeTTSClient();
-    await client.init();
-    const events: TTSMessageEvent[] = [];
-    const abort = new AbortController();
-    const speaking = (async () => {
-      for await (const event of client.speakMark(
-        { name: 'sentence-1', text: 'Hello.', language: 'en', offset: 0 },
-        false,
-        abort.signal,
-      )) {
-        events.push(event);
-      }
-    })();
-    await vi.advanceTimersByTimeAsync(200);
-    try {
-      expect(events.map((event) => event.code)).toEqual(['boundary', terminal]);
-      expect(events.every((event) => event.mark === 'sentence-1')).toBe(true);
-    } finally {
-      abort.abort();
-      await vi.advanceTimersByTimeAsync(1500);
-      await speaking;
-    }
-  });
+    },
+  );
 });
 
 describe('NativeTTSClient.stop', () => {

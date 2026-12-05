@@ -274,7 +274,9 @@ export default function AuthPage() {
   const handleSelfhostedLogin = (...args: Parameters<typeof login>) => {
     login(...args);
     const redirectTo = new URLSearchParams(window.location.search).get('redirect');
-    router.push(redirectTo?.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/library');
+    router.push(
+      redirectTo?.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/library',
+    );
   };
 
   const endSignIn = () => {

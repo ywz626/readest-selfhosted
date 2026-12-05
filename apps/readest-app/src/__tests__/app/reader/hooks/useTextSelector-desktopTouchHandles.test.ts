@@ -135,22 +135,22 @@ afterEach(() => {
 });
 
 describe('touch selection on desktop shows the app handles (#7820)', () => {
-  test.each([
-    'windows',
-    'linux',
-  ])('a long press on %s publishes the word with app handles', async (os) => {
-    h.osPlatform = os;
-    const doc = makePage();
-    const { result, setSelection } = setup();
+  test.each(['windows', 'linux'])(
+    'a long press on %s publishes the word with app handles',
+    async (os) => {
+      h.osPlatform = os;
+      const doc = makePage();
+      const { result, setSelection } = setup();
 
-    await longPress(result, doc);
+      await longPress(result, doc);
 
-    expect(setSelection).toHaveBeenCalled();
-    expect(setSelection.mock.lastCall?.[0]).toMatchObject({
-      text: 'word',
-      handlesSuppressed: true,
-    });
-  });
+      expect(setSelection).toHaveBeenCalled();
+      expect(setSelection.mock.lastCall?.[0]).toMatchObject({
+        text: 'word',
+        handlesSuppressed: true,
+      });
+    },
+  );
 
   test('a touch selection in scroll mode gets them too', async () => {
     h.viewSettings = { scrolled: true };

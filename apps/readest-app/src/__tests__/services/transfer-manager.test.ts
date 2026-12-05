@@ -809,84 +809,81 @@ describe('TransferManager', () => {
       expect(transfer!.status).toBe('completed');
     });
 
-    test.each([
-      'webdav',
-      'googleDrive',
-      's3',
-      'onedrive',
-      'icloud',
-    ] as const)('downloads queued books through %s without calling Readest Cloud', async (provider) => {
-      const book = makeBook({ uploadedAt: 1000 });
-      const appService = makeAppService();
-      const updateBook = vi.fn();
-      setCachedUserPlan('plus');
-      useSettingsStore.setState({
-        settings: {
-          ...useSettingsStore.getState().settings,
-          readestCloud: { enabled: false },
-          [provider]: { enabled: true },
-        } as SystemSettings,
-      });
-      await transferManager.initialize(
-        appService as never,
-        () => [book],
-        updateBook,
-        translationFn,
-      );
+    test.each(['webdav', 'googleDrive', 's3', 'onedrive', 'icloud'] as const)(
+      'downloads queued books through %s without calling Readest Cloud',
+      async (provider) => {
+        const book = makeBook({ uploadedAt: 1000 });
+        const appService = makeAppService();
+        const updateBook = vi.fn();
+        setCachedUserPlan('plus');
+        useSettingsStore.setState({
+          settings: {
+            ...useSettingsStore.getState().settings,
+            readestCloud: { enabled: false },
+            [provider]: { enabled: true },
+          } as SystemSettings,
+        });
+        await transferManager.initialize(
+          appService as never,
+          () => [book],
+          updateBook,
+          translationFn,
+        );
 
-      const id = transferManager.queueDownload(book, 10, true)!;
-      await vi.advanceTimersByTimeAsync(500);
+        const id = transferManager.queueDownload(book, 10, true)!;
+        await vi.advanceTimersByTimeAsync(500);
 
-      expect(runFileBookDownload).toHaveBeenCalledWith(
-        expect.objectContaining({ getAppService: expect.any(Function) }),
-        book,
-        expect.any(Function),
-        id,
-      );
-      expect(appService['downloadBook']).not.toHaveBeenCalled();
-      expect(updateBook).toHaveBeenCalledWith(book);
-      expect(book.downloadedAt).toBeTruthy();
-      expect(useTransferStore.getState().transfers[id]?.status).toBe('completed');
-    });
+        expect(runFileBookDownload).toHaveBeenCalledWith(
+          expect.objectContaining({ getAppService: expect.any(Function) }),
+          book,
+          expect.any(Function),
+          id,
+        );
+        expect(appService['downloadBook']).not.toHaveBeenCalled();
+        expect(updateBook).toHaveBeenCalledWith(book);
+        expect(book.downloadedAt).toBeTruthy();
+        expect(useTransferStore.getState().transfers[id]?.status).toBe('completed');
+      },
+    );
 
-    test.each([
-      true,
-      false,
-    ])('falls back to Readest Cloud only when enabled (%s) after a file-provider miss', async (readestEnabled) => {
-      const book = makeBook({ uploadedAt: 1000 });
-      const appService = makeAppService();
-      const updateBook = vi.fn();
-      setCachedUserPlan('plus');
-      useSettingsStore.setState({
-        settings: {
-          version: 1,
-          readestCloud: { enabled: readestEnabled },
-          s3: { enabled: true },
-        } as SystemSettings,
-      });
-      vi.mocked(runFileBookDownload).mockResolvedValue(false);
-      await transferManager.initialize(
-        appService as never,
-        () => [book],
-        updateBook,
-        translationFn,
-      );
+    test.each([true, false])(
+      'falls back to Readest Cloud only when enabled (%s) after a file-provider miss',
+      async (readestEnabled) => {
+        const book = makeBook({ uploadedAt: 1000 });
+        const appService = makeAppService();
+        const updateBook = vi.fn();
+        setCachedUserPlan('plus');
+        useSettingsStore.setState({
+          settings: {
+            version: 1,
+            readestCloud: { enabled: readestEnabled },
+            s3: { enabled: true },
+          } as SystemSettings,
+        });
+        vi.mocked(runFileBookDownload).mockResolvedValue(false);
+        await transferManager.initialize(
+          appService as never,
+          () => [book],
+          updateBook,
+          translationFn,
+        );
 
-      const id = transferManager.queueDownload(book)!;
-      await vi.advanceTimersByTimeAsync(500);
+        const id = transferManager.queueDownload(book)!;
+        await vi.advanceTimersByTimeAsync(500);
 
-      expect(runFileBookDownload).toHaveBeenCalled();
-      expect(appService['downloadBook']).toHaveBeenCalledTimes(readestEnabled ? 1 : 0);
-      expect(updateBook).toHaveBeenCalledTimes(readestEnabled ? 1 : 0);
-      expect(!!book.downloadedAt).toBe(readestEnabled);
-      const transfer = useTransferStore.getState().transfers[id]!;
-      if (readestEnabled) {
-        expect(transfer.status).toBe('completed');
-      } else {
-        expect(transfer.status).not.toBe('completed');
-        expect(transfer.retryCount).toBeGreaterThan(0);
-      }
-    });
+        expect(runFileBookDownload).toHaveBeenCalled();
+        expect(appService['downloadBook']).toHaveBeenCalledTimes(readestEnabled ? 1 : 0);
+        expect(updateBook).toHaveBeenCalledTimes(readestEnabled ? 1 : 0);
+        expect(!!book.downloadedAt).toBe(readestEnabled);
+        const transfer = useTransferStore.getState().transfers[id]!;
+        if (readestEnabled) {
+          expect(transfer.status).toBe('completed');
+        } else {
+          expect(transfer.status).not.toBe('completed');
+          expect(transfer.retryCount).toBeGreaterThan(0);
+        }
+      },
+    );
 
     test('provider-owned file activity persists without occupying queue slots or being retried', async () => {
       const book = makeBook();

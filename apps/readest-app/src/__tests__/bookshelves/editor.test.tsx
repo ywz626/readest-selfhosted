@@ -141,88 +141,88 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 describe('bookshelf editor', () => {
-  it.each([
-    'primary',
-    'secondary',
-  ] as const)('loads reading pace for custom order with a time-remaining %s fallback', async (key) => {
-    pace.appService = {};
-    pace.load.mockResolvedValue({ slow: 60, fast: 1, pinned: 30 });
-    useLibraryStore.setState({
-      library: [
-        { hash: 'slow', title: 'Slow', progress: [1, 51] as [number, number] },
-        { hash: 'fast', title: 'Fast', progress: [1, 101] as [number, number] },
-        { hash: 'pinned', title: 'Pinned', progress: [1, 11] as [number, number] },
-      ].map((book) => ({
-        ...book,
-        author: 'Writer',
-        format: 'EPUB' as const,
-        createdAt: 0,
-        updatedAt: 0,
-      })),
-    });
-    const base = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS);
-    const clock = new HlcGenerator('pace');
-    const draft = base.map((shelf) =>
-      shelf.id === 'default'
-        ? {
-            ...shelf,
-            useGlobalSort: false,
-            sort: {
-              by: 'custom' as const,
-              ascending: true,
-              thenBy: 'none' as const,
-              thenAscending: true,
-            },
-            customSortFallback: {
-              by: key === 'primary' ? ('timeRemaining' as const) : ('author' as const),
-              ascending: true,
-              thenBy: key === 'primary' ? ('none' as const) : ('timeRemaining' as const),
-              thenAscending: true,
-            },
-            manualOrder: { 'none:': ['b:pinned'] },
-          }
-        : { ...shelf, enabled: false },
-    );
-    const state = applyBookshelfDraft({ rows: {} }, base, draft, {
-      userId: '',
-      deviceId: 'pace',
-      next: () => clock.next(),
-    }).state;
-    const orderClock = { userId: '', deviceId: 'pace', next: () => clock.next() };
-    const records = [
-      ...createBookshelfOrderRows('default', 'none:', ['b:pinned'], orderClock),
-      createBookshelfOrderModeRow(
-        'default',
-        true,
-        state.rows['default']!.fields_jsonb['definition']!.t,
-        orderClock,
-      ),
-    ];
-    for (const row of records) state.rows[row.replica_id] = row;
-    useSettingsStore.setState({
-      settings: {
-        ...DEFAULT_SYSTEM_SETTINGS,
-        version: 1,
-        libraryGroupBy: 'none',
-        bookshelves: state,
-      },
-    });
-    render(<BookshelvesEditor />);
-    fireEvent.click(screen.getByRole('button', { name: 'Default' }));
-    await waitFor(() => expect(pace.load).toHaveBeenCalledOnce());
-    await waitFor(() =>
-      expect(
-        Array.from(screen.getByTestId('preview').querySelectorAll('span')).map(
-          (node) => node.textContent,
+  it.each(['primary', 'secondary'] as const)(
+    'loads reading pace for custom order with a time-remaining %s fallback',
+    async (key) => {
+      pace.appService = {};
+      pace.load.mockResolvedValue({ slow: 60, fast: 1, pinned: 30 });
+      useLibraryStore.setState({
+        library: [
+          { hash: 'slow', title: 'Slow', progress: [1, 51] as [number, number] },
+          { hash: 'fast', title: 'Fast', progress: [1, 101] as [number, number] },
+          { hash: 'pinned', title: 'Pinned', progress: [1, 11] as [number, number] },
+        ].map((book) => ({
+          ...book,
+          author: 'Writer',
+          format: 'EPUB' as const,
+          createdAt: 0,
+          updatedAt: 0,
+        })),
+      });
+      const base = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS);
+      const clock = new HlcGenerator('pace');
+      const draft = base.map((shelf) =>
+        shelf.id === 'default'
+          ? {
+              ...shelf,
+              useGlobalSort: false,
+              sort: {
+                by: 'custom' as const,
+                ascending: true,
+                thenBy: 'none' as const,
+                thenAscending: true,
+              },
+              customSortFallback: {
+                by: key === 'primary' ? ('timeRemaining' as const) : ('author' as const),
+                ascending: true,
+                thenBy: key === 'primary' ? ('none' as const) : ('timeRemaining' as const),
+                thenAscending: true,
+              },
+              manualOrder: { 'none:': ['b:pinned'] },
+            }
+          : { ...shelf, enabled: false },
+      );
+      const state = applyBookshelfDraft({ rows: {} }, base, draft, {
+        userId: '',
+        deviceId: 'pace',
+        next: () => clock.next(),
+      }).state;
+      const orderClock = { userId: '', deviceId: 'pace', next: () => clock.next() };
+      const records = [
+        ...createBookshelfOrderRows('default', 'none:', ['b:pinned'], orderClock),
+        createBookshelfOrderModeRow(
+          'default',
+          true,
+          state.rows['default']!.fields_jsonb['definition']!.t,
+          orderClock,
         ),
-      ).toEqual(['Pinned', 'Fast', 'Slow']),
-    );
-    expect(
-      Array.from(
-        screen.getByTestId('preview').querySelectorAll('[data-show-time-remaining]'),
-      ).every((card) => card.getAttribute('data-show-time-remaining') === 'true'),
-    ).toBe(true);
-  });
+      ];
+      for (const row of records) state.rows[row.replica_id] = row;
+      useSettingsStore.setState({
+        settings: {
+          ...DEFAULT_SYSTEM_SETTINGS,
+          version: 1,
+          libraryGroupBy: 'none',
+          bookshelves: state,
+        },
+      });
+      render(<BookshelvesEditor />);
+      fireEvent.click(screen.getByRole('button', { name: 'Default' }));
+      await waitFor(() => expect(pace.load).toHaveBeenCalledOnce());
+      await waitFor(() =>
+        expect(
+          Array.from(screen.getByTestId('preview').querySelectorAll('span')).map(
+            (node) => node.textContent,
+          ),
+        ).toEqual(['Pinned', 'Fast', 'Slow']),
+      );
+      expect(
+        Array.from(
+          screen.getByTestId('preview').querySelectorAll('[data-show-time-remaining]'),
+        ).every((card) => card.getAttribute('data-show-time-remaining') === 'true'),
+      ).toBe(true);
+    },
+  );
 
   it('shows the shelf tabs in the dialog header in place of a title', async () => {
     render(<BookshelvesDialog />);

@@ -209,61 +209,67 @@ describe('Scrolled strip keeps the reading position (browser)', () => {
   it.each([
     ['vertical', true],
     ['horizontal', false],
-  ])('keeps a %s chapter head still when the jump to it preloads and drops the front matter', async (_, vertical) => {
-    await openAtChapter2(vertical);
+  ])(
+    'keeps a %s chapter head still when the jump to it preloads and drops the front matter',
+    async (_, vertical) => {
+      await openAtChapter2(vertical);
 
-    // Where the head is when the front matter starts loading is where it
-    // has to stay.
-    let before: number | undefined;
-    let stop: (() => { at: number; frontMatter: boolean }[]) | undefined;
-    beforeFrontMatter = () => {
-      if (before !== undefined) return;
-      before = position(1, 'head', vertical);
-      stop = track(1, 'head', vertical);
-    };
-    let samples: { at: number; frontMatter: boolean }[] = [];
-    try {
-      await paginator.goTo({ index: 1, anchor: 0 });
-      await waitFor(() => unloaded.includes(0), 'the front matter to be dropped');
-      await settle();
-    } finally {
-      samples = stop?.() ?? [];
-    }
-    expect(
-      samples.some((s) => s.frontMatter),
-      'sampled with the front matter in the strip',
-    ).toBe(true);
-    const shifts = moves([...samples, { at: position(1, 'head', vertical) }], before!);
-    expect(shifts, 'chapter head moved while the front matter came and went').toEqual([]);
-  });
+      // Where the head is when the front matter starts loading is where it
+      // has to stay.
+      let before: number | undefined;
+      let stop: (() => { at: number; frontMatter: boolean }[]) | undefined;
+      beforeFrontMatter = () => {
+        if (before !== undefined) return;
+        before = position(1, 'head', vertical);
+        stop = track(1, 'head', vertical);
+      };
+      let samples: { at: number; frontMatter: boolean }[] = [];
+      try {
+        await paginator.goTo({ index: 1, anchor: 0 });
+        await waitFor(() => unloaded.includes(0), 'the front matter to be dropped');
+        await settle();
+      } finally {
+        samples = stop?.() ?? [];
+      }
+      expect(
+        samples.some((s) => s.frontMatter),
+        'sampled with the front matter in the strip',
+      ).toBe(true);
+      const shifts = moves([...samples, { at: position(1, 'head', vertical) }], before!);
+      expect(shifts, 'chapter head moved while the front matter came and went').toEqual([]);
+    },
+  );
 
   // The reader scrolls back into the first chapter; the front matter is
   // preloaded before it and dropped for its writing mode while they read.
   it.each([
     ['vertical', true],
     ['horizontal', false],
-  ])('keeps the %s text in view still when scrolling back drops the front matter', async (_, vertical) => {
-    await openAtChapter2(vertical);
+  ])(
+    'keeps the %s text in view still when scrolling back drops the front matter',
+    async (_, vertical) => {
+      await openAtChapter2(vertical);
 
-    scrollTo(viewStart(1, vertical) + 600, vertical);
-    const before = position(1, 'p20', vertical);
-    const stop = track(1, 'p20', vertical);
-    let samples: { at: number; frontMatter: boolean }[] = [];
-    try {
-      await waitFor(() => unloaded.includes(0), 'the front matter to be dropped');
-      await frames(3);
-    } finally {
-      samples = stop();
-    }
-    expect(
-      samples.some((s) => s.frontMatter),
-      'sampled with the front matter in the strip',
-    ).toBe(true);
-    expect(
-      moves(samples, before),
-      'text in view moved while the front matter came and went',
-    ).toEqual([]);
-  });
+      scrollTo(viewStart(1, vertical) + 600, vertical);
+      const before = position(1, 'p20', vertical);
+      const stop = track(1, 'p20', vertical);
+      let samples: { at: number; frontMatter: boolean }[] = [];
+      try {
+        await waitFor(() => unloaded.includes(0), 'the front matter to be dropped');
+        await frames(3);
+      } finally {
+        samples = stop();
+      }
+      expect(
+        samples.some((s) => s.frontMatter),
+        'sampled with the front matter in the strip',
+      ).toBe(true);
+      expect(
+        moves(samples, before),
+        'text in view moved while the front matter came and went',
+      ).toEqual([]);
+    },
+  );
 
   // The same, with the reader at the far end of the strip when the front
   // matter is dropped: the strip gets shorter and the browser clamps the
@@ -271,41 +277,44 @@ describe('Scrolled strip keeps the reading position (browser)', () => {
   it.each([
     ['vertical', true],
     ['horizontal', false],
-  ])('keeps the %s text in view still when the front matter is dropped at the strip end', async (_, vertical) => {
-    await openAtChapter2(vertical);
+  ])(
+    'keeps the %s text in view still when the front matter is dropped at the strip end',
+    async (_, vertical) => {
+      await openAtChapter2(vertical);
 
-    const atStripEnd = new Promise<void>((resolve, reject) => {
-      const start = Date.now();
-      const step = () => {
-        if (Date.now() - start > 5000) return reject(new Error('the front matter never loaded'));
-        if (!loaded().includes(0)) return void requestAnimationFrame(step);
-        const c = container();
-        if (vertical) c.scrollLeft = -(c.scrollWidth - c.clientWidth);
-        else c.scrollTop = c.scrollHeight - c.clientHeight;
-        resolve();
-      };
-      requestAnimationFrame(step);
-    });
-    scrollTo(viewStart(1, vertical) + 600, vertical);
-    await atStripEnd;
-    const before = position(3, 'p79', vertical);
-    const stop = track(3, 'p79', vertical);
-    let samples: { at: number; frontMatter: boolean }[] = [];
-    try {
-      await waitFor(() => unloaded.includes(0), 'the front matter to be dropped');
-      await frames(3);
-    } finally {
-      samples = stop();
-    }
-    expect(
-      samples.some((s) => s.frontMatter),
-      'sampled with the front matter in the strip',
-    ).toBe(true);
-    expect(
-      moves(samples, before),
-      'text at the strip end moved when the front matter was dropped',
-    ).toEqual([]);
-  });
+      const atStripEnd = new Promise<void>((resolve, reject) => {
+        const start = Date.now();
+        const step = () => {
+          if (Date.now() - start > 5000) return reject(new Error('the front matter never loaded'));
+          if (!loaded().includes(0)) return void requestAnimationFrame(step);
+          const c = container();
+          if (vertical) c.scrollLeft = -(c.scrollWidth - c.clientWidth);
+          else c.scrollTop = c.scrollHeight - c.clientHeight;
+          resolve();
+        };
+        requestAnimationFrame(step);
+      });
+      scrollTo(viewStart(1, vertical) + 600, vertical);
+      await atStripEnd;
+      const before = position(3, 'p79', vertical);
+      const stop = track(3, 'p79', vertical);
+      let samples: { at: number; frontMatter: boolean }[] = [];
+      try {
+        await waitFor(() => unloaded.includes(0), 'the front matter to be dropped');
+        await frames(3);
+      } finally {
+        samples = stop();
+      }
+      expect(
+        samples.some((s) => s.frontMatter),
+        'sampled with the front matter in the strip',
+      ).toBe(true);
+      expect(
+        moves(samples, before),
+        'text at the strip end moved when the front matter was dropped',
+      ).toEqual([]);
+    },
+  );
 
   // A chapter before the one being read grows after it rendered (a late image
   // or font). The text in view must not move.
@@ -313,64 +322,70 @@ describe('Scrolled strip keeps the reading position (browser)', () => {
     ['vertical', true, true],
     ['horizontal', false, true],
     ['horizontal', false, false],
-  ])('keeps the %s text in view still when an earlier chapter grows (scroll anchoring: %s)', async (_, vertical, anchoring) => {
-    open(vertical, vertical);
-    if (!anchoring) withoutScrollAnchoring();
-    await paginator.goTo({ index: 2, anchor: 0.3 });
-    await settle();
-    expect(loaded()).toContain(1);
-    expect(paginator.primaryIndex).toBe(2);
+  ])(
+    'keeps the %s text in view still when an earlier chapter grows (scroll anchoring: %s)',
+    async (_, vertical, anchoring) => {
+      open(vertical, vertical);
+      if (!anchoring) withoutScrollAnchoring();
+      await paginator.goTo({ index: 2, anchor: 0.3 });
+      await settle();
+      expect(loaded()).toContain(1);
+      expect(paginator.primaryIndex).toBe(2);
 
-    const side = vertical ? 'width' : 'height';
-    const size = () => viewElement(1).getBoundingClientRect()[side];
-    const sizeBefore = size();
-    const before = position(2, 'p30', vertical);
-    const doc = paginator.getContents().find((c) => c.index === 1)!.doc;
-    const block = doc.createElement('div');
-    block.style[side] = '500px';
-    doc.body.prepend(block);
-    await waitFor(() => size() >= sizeBefore + 500, 'chapter 1 to grow in the strip');
-    await frames(2);
-    // View sizes have fractions of a pixel (1999.875 px here) and the scroll
-    // offset doesn't, so the text can end up 1 px off.
-    const moved = Math.abs(position(2, 'p30', vertical) - before);
-    expect(moved, 'text in view moved when chapter 1 grew').toBeLessThanOrEqual(1);
-  });
+      const side = vertical ? 'width' : 'height';
+      const size = () => viewElement(1).getBoundingClientRect()[side];
+      const sizeBefore = size();
+      const before = position(2, 'p30', vertical);
+      const doc = paginator.getContents().find((c) => c.index === 1)!.doc;
+      const block = doc.createElement('div');
+      block.style[side] = '500px';
+      doc.body.prepend(block);
+      await waitFor(() => size() >= sizeBefore + 500, 'chapter 1 to grow in the strip');
+      await frames(2);
+      // View sizes have fractions of a pixel (1999.875 px here) and the scroll
+      // offset doesn't, so the text can end up 1 px off.
+      const moved = Math.abs(position(2, 'p30', vertical) - before);
+      expect(moved, 'text in view moved when chapter 1 grew').toBeLessThanOrEqual(1);
+    },
+  );
 
   // The same chapter shrinking back with the reader at the strip end: the
   // browser clamps the offset to the shorter strip, which already moved it.
   it.each([
     ['vertical', true],
     ['horizontal', false],
-  ])('keeps the %s text in view still when an earlier chapter shrinks at the strip end', async (_, vertical) => {
-    open(vertical, vertical);
-    if (!vertical) withoutScrollAnchoring();
-    await paginator.goTo({ index: 3, anchor: 0 });
-    await settle();
-    expect(loaded()).toContain(2);
+  ])(
+    'keeps the %s text in view still when an earlier chapter shrinks at the strip end',
+    async (_, vertical) => {
+      open(vertical, vertical);
+      if (!vertical) withoutScrollAnchoring();
+      await paginator.goTo({ index: 3, anchor: 0 });
+      await settle();
+      expect(loaded()).toContain(2);
 
-    const side = vertical ? 'width' : 'height';
-    const size = () => viewElement(2).getBoundingClientRect()[side];
-    const doc = paginator.getContents().find((c) => c.index === 2)!.doc;
-    const block = doc.createElement('div');
-    block.style[side] = '500px';
-    const sizeBefore = size();
-    doc.body.prepend(block);
-    await waitFor(() => size() >= sizeBefore + 500, 'chapter 2 to grow in the strip');
-    await frames(2);
+      const side = vertical ? 'width' : 'height';
+      const size = () => viewElement(2).getBoundingClientRect()[side];
+      const doc = paginator.getContents().find((c) => c.index === 2)!.doc;
+      const block = doc.createElement('div');
+      block.style[side] = '500px';
+      const sizeBefore = size();
+      doc.body.prepend(block);
+      await waitFor(() => size() >= sizeBefore + 500, 'chapter 2 to grow in the strip');
+      await frames(2);
 
-    const c = container();
-    if (vertical) c.scrollLeft = -(c.scrollWidth - c.clientWidth);
-    else c.scrollTop = c.scrollHeight - c.clientHeight;
-    await frames(2);
-    expect(paginator.primaryIndex).toBe(3);
-    const before = position(3, 'p79', vertical);
-    block.remove();
-    await waitFor(() => size() <= sizeBefore + 1, 'chapter 2 to shrink in the strip');
-    await frames(2);
-    const moved = Math.abs(position(3, 'p79', vertical) - before);
-    expect(moved, 'text at the strip end moved when chapter 2 shrank').toBeLessThanOrEqual(1);
-  });
+      const c = container();
+      if (vertical) c.scrollLeft = -(c.scrollWidth - c.clientWidth);
+      else c.scrollTop = c.scrollHeight - c.clientHeight;
+      await frames(2);
+      expect(paginator.primaryIndex).toBe(3);
+      const before = position(3, 'p79', vertical);
+      block.remove();
+      await waitFor(() => size() <= sizeBefore + 1, 'chapter 2 to shrink in the strip');
+      await frames(2);
+      const moved = Math.abs(position(3, 'p79', vertical) - before);
+      expect(moved, 'text at the strip end moved when chapter 2 shrank').toBeLessThanOrEqual(1);
+    },
+  );
 
   // WebKit on iOS 16 gives the iframes a resized reader's width only after the
   // paginator re-rendered, so it anchors again when the chapter being read

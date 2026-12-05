@@ -130,14 +130,17 @@ describe('a tap away from the selection', () => {
     ['touch', 'mousedown'],
     ['pen', 'mousedown'],
     ['touch', 'release'],
-  ] as const)('by %s, cleared at the %s, dismisses the toolbar without turning the page', async (type, clearedAt) => {
-    const { result, handleDismissPopup, singleClick } = setup();
-    showSelection(result);
+  ] as const)(
+    'by %s, cleared at the %s, dismisses the toolbar without turning the page',
+    async (type, clearedAt) => {
+      const { result, handleDismissPopup, singleClick } = setup();
+      showSelection(result);
 
-    expect(await tap(result, singleClick, type, clearedAt)).toBe(true);
-    expect(handleDismissPopup).toHaveBeenCalledOnce();
-    expect(result.current.isTextSelected.current).toBe(false);
-  });
+      expect(await tap(result, singleClick, type, clearedAt)).toBe(true);
+      expect(handleDismissPopup).toHaveBeenCalledOnce();
+      expect(result.current.isTextSelected.current).toBe(false);
+    },
+  );
 
   test('the next touch tap turns the page again', async () => {
     const { result, singleClick } = setup();

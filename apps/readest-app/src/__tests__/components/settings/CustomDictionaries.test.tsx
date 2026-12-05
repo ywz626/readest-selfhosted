@@ -232,57 +232,57 @@ describe('CustomDictionaries — system dictionary fullscreen', () => {
     expect(useCustomDictionaryStore.getState().settings.systemDictionaryFullscreen).toBe(true);
   });
 
-  it.each([
-    'service initialization',
-    'file check',
-  ])('preserves saved dictionaries when %s fails during initial loading', async (failure) => {
-    platform.ios = true;
-    const dictionary: ImportedDictionary = {
-      id: 'saved-dictionary',
-      contentId: 'saved-dictionary',
-      kind: 'mdict',
-      name: 'Saved Dictionary',
-      bundleDir: 'saved-dictionary',
-      files: { mdx: 'dictionary.mdx' },
-      addedAt: 1,
-    };
-    const persistedSettings = { ...enabledSystemSettings, fontScale: 1.5 };
-    const settingsBefore = useSettingsStore.getState();
-    useSettingsStore.setState({
-      settings: {
-        ...settingsBefore.settings,
-        customDictionaries: [dictionary],
-        dictionarySettings: persistedSettings,
-      },
-      saveSettings: vi.fn().mockResolvedValue(undefined),
-    });
-    useCustomDictionaryStore.setState({
-      dictionaries: [],
-      settings: useCustomDictionaryStore.getInitialState().settings,
-      loadCustomDictionaries: useCustomDictionaryStore.getInitialState().loadCustomDictionaries,
-      saveCustomDictionaries: useCustomDictionaryStore.getInitialState().saveCustomDictionaries,
-    });
-    const error = new Error('Dictionary storage unavailable');
-    if (failure === 'service initialization') {
-      mocks.getAppService.mockRejectedValue(error);
-    } else {
-      mocks.getAppService.mockResolvedValue({ exists: vi.fn().mockRejectedValue(error) });
-    }
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    try {
-      await act(async () => {
-        render(<CustomDictionaries onBack={() => {}} />);
+  it.each(['service initialization', 'file check'])(
+    'preserves saved dictionaries when %s fails during initial loading',
+    async (failure) => {
+      platform.ios = true;
+      const dictionary: ImportedDictionary = {
+        id: 'saved-dictionary',
+        contentId: 'saved-dictionary',
+        kind: 'mdict',
+        name: 'Saved Dictionary',
+        bundleDir: 'saved-dictionary',
+        files: { mdx: 'dictionary.mdx' },
+        addedAt: 1,
+      };
+      const persistedSettings = { ...enabledSystemSettings, fontScale: 1.5 };
+      const settingsBefore = useSettingsStore.getState();
+      useSettingsStore.setState({
+        settings: {
+          ...settingsBefore.settings,
+          customDictionaries: [dictionary],
+          dictionarySettings: persistedSettings,
+        },
+        saveSettings: vi.fn().mockResolvedValue(undefined),
       });
-      const toggle = screen.getByRole('checkbox', { name: 'Fullscreen' }) as HTMLInputElement;
-      await act(async () => toggle.click());
-      expect(useSettingsStore.getState().settings.customDictionaries).toEqual([dictionary]);
-      expect(useSettingsStore.getState().settings.dictionarySettings).toEqual(persistedSettings);
-      expect(toggle.disabled).toBe(true);
-    } finally {
-      useSettingsStore.setState(settingsBefore);
-    }
-  });
+      useCustomDictionaryStore.setState({
+        dictionaries: [],
+        settings: useCustomDictionaryStore.getInitialState().settings,
+        loadCustomDictionaries: useCustomDictionaryStore.getInitialState().loadCustomDictionaries,
+        saveCustomDictionaries: useCustomDictionaryStore.getInitialState().saveCustomDictionaries,
+      });
+      const error = new Error('Dictionary storage unavailable');
+      if (failure === 'service initialization') {
+        mocks.getAppService.mockRejectedValue(error);
+      } else {
+        mocks.getAppService.mockResolvedValue({ exists: vi.fn().mockRejectedValue(error) });
+      }
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        await act(async () => {
+          render(<CustomDictionaries onBack={() => {}} />);
+        });
+        const toggle = screen.getByRole('checkbox', { name: 'Fullscreen' }) as HTMLInputElement;
+        await act(async () => toggle.click());
+        expect(useSettingsStore.getState().settings.customDictionaries).toEqual([dictionary]);
+        expect(useSettingsStore.getState().settings.dictionarySettings).toEqual(persistedSettings);
+        expect(toggle.disabled).toBe(true);
+      } finally {
+        useSettingsStore.setState(settingsBefore);
+      }
+    },
+  );
 
   it('hides the iOS presentation preference on other platforms', () => {
     seedSettings(enabledSystemSettings);

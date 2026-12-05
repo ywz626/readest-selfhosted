@@ -482,20 +482,20 @@ describe('useKOSync — changing checksum method (#7118)', () => {
     expect(result.current.syncState).toBe('conflict');
   });
 
-  test.each([
-    'binary',
-    'filename',
-  ])('does not repull on title edits with a stable %s digest', async (method) => {
-    h.settings.kosync.checksumMethod = method;
-    h.book.originalFilename = 'Original.epub';
-    const { rerender } = renderHook(() => useKOSync('h1-view1'));
-    await settle();
-    h.getProgressMock.mockClear();
-    h.book.title = 'New title';
-    rerender();
-    await settle();
-    expect(h.getProgressMock).not.toHaveBeenCalled();
-  });
+  test.each(['binary', 'filename'])(
+    'does not repull on title edits with a stable %s digest',
+    async (method) => {
+      h.settings.kosync.checksumMethod = method;
+      h.book.originalFilename = 'Original.epub';
+      const { rerender } = renderHook(() => useKOSync('h1-view1'));
+      await settle();
+      h.getProgressMock.mockClear();
+      h.book.title = 'New title';
+      rerender();
+      await settle();
+      expect(h.getProgressMock).not.toHaveBeenCalled();
+    },
+  );
 
   test('does not repull when unrelated settings change', async () => {
     h.getProgressMock.mockResolvedValue(null);

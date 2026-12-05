@@ -80,22 +80,25 @@ const translatePage = async (markup: string) => {
 };
 
 describe('page translation with ruby', () => {
-  it.each([
-    false,
-    true,
-  ])('excludes native readings with preservesMarkup=%s', async (preservesMarkup) => {
-    mocks.preservesMarkup = preservesMarkup;
-    const view = await translatePage(
-      '<p><ruby><strong>漢字</strong><rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を読む。</p>',
-    );
+  it.each([false, true])(
+    'excludes native readings with preservesMarkup=%s',
+    async (preservesMarkup) => {
+      mocks.preservesMarkup = preservesMarkup;
+      const view = await translatePage(
+        '<p><ruby><strong>漢字</strong><rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を読む。</p>',
+      );
 
-    expect(mocks.translate).toHaveBeenCalledExactlyOnceWith([
-      preservesMarkup ? '<strong>漢字</strong>を読む。' : '漢字を読む。',
-    ]);
-    expect(view.querySelector('rt')?.textContent).toBe('かんじ');
-    expect(Array.from(view.querySelectorAll('rp'), (node) => node.textContent)).toEqual(['(', ')']);
-    expect(view.querySelector('.translation-target')?.textContent).toBe('译文');
-  });
+      expect(mocks.translate).toHaveBeenCalledExactlyOnceWith([
+        preservesMarkup ? '<strong>漢字</strong>を読む。' : '漢字を読む。',
+      ]);
+      expect(view.querySelector('rt')?.textContent).toBe('かんじ');
+      expect(Array.from(view.querySelectorAll('rp'), (node) => node.textContent)).toEqual([
+        '(',
+        ')',
+      ]);
+      expect(view.querySelector('.translation-target')?.textContent).toBe('译文');
+    },
+  );
 
   it('does not discover readings or fallback parentheses as separate translation sources', async () => {
     const view = await translatePage(

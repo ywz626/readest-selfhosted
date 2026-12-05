@@ -402,37 +402,37 @@ describe('useCapturedTurn scroll-lock gate', () => {
     }
   });
 
-  test.each([
-    'curl',
-    'slide',
-  ] as const)('falls back after a desktop fixed-layout %s capture fails', async (style) => {
-    vi.resetModules();
-    const { useCapturedTurn: useFreshCapturedTurn } = await import(
-      '@/app/reader/hooks/useCapturedTurn'
-    );
-    h.isFixedLayout = true;
-    h.macos = true;
-    h.renderer.beginPageTurn = async () => true;
-    h.renderer.getPageTurnKey = () => '1';
-    h.renderer.previewPage = async () => null;
-    h.viewSettings.pageTurnStyle = style;
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const view = makeView();
-    const originalNext = vi.mocked(view.next);
-    h.controller.turn.mockRejectedValueOnce(new Error('capture failed'));
-    const { unmount } = renderHook(() => useFreshCapturedTurn('book-1', { current: view }));
-    try {
-      await act(async () => {
-        await view.next();
-        await view.next();
-      });
-      expect(h.controller.turn).toHaveBeenCalledOnce();
-      expect(originalNext).toHaveBeenCalledTimes(2);
-    } finally {
-      unmount();
-      warn.mockRestore();
-    }
-  });
+  test.each(['curl', 'slide'] as const)(
+    'falls back after a desktop fixed-layout %s capture fails',
+    async (style) => {
+      vi.resetModules();
+      const { useCapturedTurn: useFreshCapturedTurn } = await import(
+        '@/app/reader/hooks/useCapturedTurn'
+      );
+      h.isFixedLayout = true;
+      h.macos = true;
+      h.renderer.beginPageTurn = async () => true;
+      h.renderer.getPageTurnKey = () => '1';
+      h.renderer.previewPage = async () => null;
+      h.viewSettings.pageTurnStyle = style;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const view = makeView();
+      const originalNext = vi.mocked(view.next);
+      h.controller.turn.mockRejectedValueOnce(new Error('capture failed'));
+      const { unmount } = renderHook(() => useFreshCapturedTurn('book-1', { current: view }));
+      try {
+        await act(async () => {
+          await view.next();
+          await view.next();
+        });
+        expect(h.controller.turn).toHaveBeenCalledOnce();
+        expect(originalNext).toHaveBeenCalledTimes(2);
+      } finally {
+        unmount();
+        warn.mockRestore();
+      }
+    },
+  );
 
   test('retries an edge push when the configured curl style is disabled by zoom', async () => {
     vi.resetModules();
@@ -471,44 +471,43 @@ describe('useCapturedTurn scroll-lock gate', () => {
     { zoom: 80, mode: 'fit-page', expected: 80 },
     { zoom: 50, mode: 'fit-width', expected: 100 },
     { zoom: 200, mode: 'fit-page', expected: 100 },
-  ] as const)('stores $expected% after a retained $zoom% $mode turn', async ({
-    zoom,
-    mode,
-    expected,
-  }) => {
-    vi.resetModules();
-    const { NativePageTurn } = await import('@/app/reader/utils/nativePageTurn');
-    vi.doMock('@/app/reader/utils/retainedPageTurn', () => ({
-      RetainedPageTurn: class extends NativePageTurn {
-        constructor(
-          host: ConstructorParameters<typeof NativePageTurn>[0],
-          native: ConstructorParameters<typeof NativePageTurn>[1],
-          committed: () => void,
-        ) {
-          super(host, native);
-          h.retainedCommit = committed;
-        }
-      },
-    }));
-    const { useCapturedTurn: useFreshCapturedTurn } = await import(
-      '@/app/reader/hooks/useCapturedTurn'
-    );
-    h.isFixedLayout = true;
-    h.renderer.beginPageTurn = async () => true;
-    h.viewSettings.zoomLevel = zoom;
-    h.viewSettings.zoomMode = mode;
-    const { unmount } = renderHook(() => useFreshCapturedTurn('book-1', { current: makeView() }));
-    try {
-      expect(h.retainedCommit).not.toBeNull();
-      act(() => h.retainedCommit!());
-      expect(h.viewSettings.zoomLevel).toBe(expected);
-      expect(h.setViewSettings).toHaveBeenCalledTimes(zoom === expected ? 0 : 1);
-    } finally {
-      unmount();
-      vi.doUnmock('@/app/reader/utils/retainedPageTurn');
+  ] as const)(
+    'stores $expected% after a retained $zoom% $mode turn',
+    async ({ zoom, mode, expected }) => {
       vi.resetModules();
-    }
-  });
+      const { NativePageTurn } = await import('@/app/reader/utils/nativePageTurn');
+      vi.doMock('@/app/reader/utils/retainedPageTurn', () => ({
+        RetainedPageTurn: class extends NativePageTurn {
+          constructor(
+            host: ConstructorParameters<typeof NativePageTurn>[0],
+            native: ConstructorParameters<typeof NativePageTurn>[1],
+            committed: () => void,
+          ) {
+            super(host, native);
+            h.retainedCommit = committed;
+          }
+        },
+      }));
+      const { useCapturedTurn: useFreshCapturedTurn } = await import(
+        '@/app/reader/hooks/useCapturedTurn'
+      );
+      h.isFixedLayout = true;
+      h.renderer.beginPageTurn = async () => true;
+      h.viewSettings.zoomLevel = zoom;
+      h.viewSettings.zoomMode = mode;
+      const { unmount } = renderHook(() => useFreshCapturedTurn('book-1', { current: makeView() }));
+      try {
+        expect(h.retainedCommit).not.toBeNull();
+        act(() => h.retainedCommit!());
+        expect(h.viewSettings.zoomLevel).toBe(expected);
+        expect(h.setViewSettings).toHaveBeenCalledTimes(zoom === expected ? 0 : 1);
+      } finally {
+        unmount();
+        vi.doUnmock('@/app/reader/utils/retainedPageTurn');
+        vi.resetModules();
+      }
+    },
+  );
 
   test('accepts a new native curl swipe while a previous tap is settling', async () => {
     h.android = true;
@@ -1666,17 +1665,17 @@ describe('useCapturedTurn scroll-lock gate', () => {
     expect(h.controller.invalidatePreparedCapture).toHaveBeenCalledOnce();
   });
 
-  test.each([
-    false,
-    true,
-  ])('leaves a selection-blocked tap release unconsumed (deselected=%s)', (deselected) => {
-    renderHook(() => useCapturedTurn('book-1', { current: makeView() }));
-    h.selection = { rangeCount: 1, isCollapsed: false };
-    dispatchTouchInterceptors('book-1', detail('start', 0, 0, 0, 150));
-    if (deselected) h.selection = null;
-    expect(dispatchTouchInterceptors('book-1', detail('end', 0, 0, 100, 150))).toBe(false);
-    expect(h.controller.beginDrag).not.toHaveBeenCalled();
-  });
+  test.each([false, true])(
+    'leaves a selection-blocked tap release unconsumed (deselected=%s)',
+    (deselected) => {
+      renderHook(() => useCapturedTurn('book-1', { current: makeView() }));
+      h.selection = { rangeCount: 1, isCollapsed: false };
+      dispatchTouchInterceptors('book-1', detail('start', 0, 0, 0, 150));
+      if (deselected) h.selection = null;
+      expect(dispatchTouchInterceptors('book-1', detail('end', 0, 0, 100, 150))).toBe(false);
+      expect(h.controller.beginDrag).not.toHaveBeenCalled();
+    },
+  );
 
   test('a collapsed selection does not block the captured turn', () => {
     renderHook(() => useCapturedTurn('book-1', { current: makeView() }));

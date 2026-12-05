@@ -169,68 +169,67 @@ describe('NativeNarrationPlayer source selection', () => {
     }
   });
 
-  test.each([
-    'chapter.mp3',
-    'chapter.opus',
-    'chapter.webm',
-  ])('declines %s before resolving its source', async (href) => {
-    const player = new NativeNarrationPlayer({ isLinuxApp: true } as AppService);
-    const loadBlob = vi.fn(async () => new Blob());
-    const resolvePath = vi.fn(async () => `/books/${href}`);
-    expect(await player.loadSource(href, { loadBlob, resolvePath }, 'audio/mpeg')).toBe(false);
-    expect(resolvePath).not.toHaveBeenCalled();
-    expect(loadBlob).not.toHaveBeenCalled();
-    expect(controlCalls).toEqual([]);
-  });
+  test.each(['chapter.mp3', 'chapter.opus', 'chapter.webm'])(
+    'declines %s before resolving its source',
+    async (href) => {
+      const player = new NativeNarrationPlayer({ isLinuxApp: true } as AppService);
+      const loadBlob = vi.fn(async () => new Blob());
+      const resolvePath = vi.fn(async () => `/books/${href}`);
+      expect(await player.loadSource(href, { loadBlob, resolvePath }, 'audio/mpeg')).toBe(false);
+      expect(resolvePath).not.toHaveBeenCalled();
+      expect(loadBlob).not.toHaveBeenCalled();
+      expect(controlCalls).toEqual([]);
+    },
+  );
 });
 
 describe('MediaOverlayClient on Linux Tauri', () => {
   const linux = { isLinuxApp: true } as AppService;
   const entry = { path: '/books/hash/book.epub', entry: 'OEBPS/Chapter 1 #é.m4a' };
 
-  test.each([
-    WINDOW,
-    entry,
-  ])('plays local EPUB audio directly through native playout: %j', async (media) => {
-    await setup(media as BookMediaSource, linux);
-    const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
+  test.each([WINDOW, entry])(
+    'plays local EPUB audio directly through native playout: %j',
+    async (media) => {
+      await setup(media as BookMediaSource, linux);
+      const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
 
-    expect((await iter.next()).value?.code).toBe('boundary');
-    expect(controlCalls.find((call) => call['action'] === 'load')).toMatchObject({
-      ...media,
-      contentType: 'audio/mp4',
-    });
-    expect(book.loadBlob).not.toHaveBeenCalled();
-    expect(writeFile).not.toHaveBeenCalled();
-    expect(addPluginListener).toHaveBeenCalledWith(
-      'native-tts',
-      'playout_events',
-      expect.any(Function),
-    );
-  });
+      expect((await iter.next()).value?.code).toBe('boundary');
+      expect(controlCalls.find((call) => call['action'] === 'load')).toMatchObject({
+        ...media,
+        contentType: 'audio/mp4',
+      });
+      expect(book.loadBlob).not.toHaveBeenCalled();
+      expect(writeFile).not.toHaveBeenCalled();
+      expect(addPluginListener).toHaveBeenCalledWith(
+        'native-tts',
+        'playout_events',
+        expect.any(Function),
+      );
+    },
+  );
 
-  test.each([
-    WINDOW,
-    entry,
-  ])('surfaces native load failures without extracting local audio: %j', async (media) => {
-    await setup(media as BookMediaSource, linux);
-    const control = vi.mocked(invoke).getMockImplementation()!;
-    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
-      const payload = (args as { payload?: Record<string, unknown> })?.payload;
-      if (cmd === 'plugin:native-tts|playout_control' && payload?.['action'] === 'load') {
-        throw new Error('Native narration codec unavailable');
-      }
-      return control(cmd, args as Parameters<typeof invoke>[1]);
-    });
-    const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
+  test.each([WINDOW, entry])(
+    'surfaces native load failures without extracting local audio: %j',
+    async (media) => {
+      await setup(media as BookMediaSource, linux);
+      const control = vi.mocked(invoke).getMockImplementation()!;
+      vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+        const payload = (args as { payload?: Record<string, unknown> })?.payload;
+        if (cmd === 'plugin:native-tts|playout_control' && payload?.['action'] === 'load') {
+          throw new Error('Native narration codec unavailable');
+        }
+        return control(cmd, args as Parameters<typeof invoke>[1]);
+      });
+      const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
 
-    expect((await iter.next()).value).toMatchObject({
-      code: 'error',
-      message: 'Native narration codec unavailable',
-    });
-    expect(book.loadBlob).not.toHaveBeenCalled();
-    expect(writeFile).not.toHaveBeenCalled();
-  });
+      expect((await iter.next()).value).toMatchObject({
+        code: 'error',
+        message: 'Native narration codec unavailable',
+      });
+      expect(book.loadBlob).not.toHaveBeenCalled();
+      expect(writeFile).not.toHaveBeenCalled();
+    },
+  );
 
   // The native load rejects as the Linux decoder does for Opus, once `gate`
   // opens; the media proxy and each fallback element are recorded.
@@ -291,37 +290,40 @@ describe('MediaOverlayClient on Linux Tauri', () => {
   test.each([
     ['native load', WINDOW],
     ['entry extraction', entry],
-  ] as const)('a stop during the %s of a declined file builds no fallback element', async (step, media) => {
-    await setup(media as BookMediaSource, linux);
-    let finish!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const { elements } = declineNativeLoad(step === 'native load' ? gate : undefined);
-    const loadBlob = vi.mocked(book.loadBlob!);
-    loadBlob.mockImplementation(async () => {
-      await gate;
-      return new Blob([new Uint8Array(8)]);
-    });
-    const createObjectURL = URL.createObjectURL;
-    URL.createObjectURL = () => 'blob:narration';
-    try {
-      const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
-      const pending = iter.next();
-      const reached = () =>
-        step === 'native load'
-          ? controlCalls.some((call) => call['action'] === 'load')
-          : loadBlob.mock.calls.length > 0;
-      await vi.waitFor(() => expect(reached()).toBe(true));
-      await client.stop();
-      finish();
+  ] as const)(
+    'a stop during the %s of a declined file builds no fallback element',
+    async (step, media) => {
+      await setup(media as BookMediaSource, linux);
+      let finish!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const { elements } = declineNativeLoad(step === 'native load' ? gate : undefined);
+      const loadBlob = vi.mocked(book.loadBlob!);
+      loadBlob.mockImplementation(async () => {
+        await gate;
+        return new Blob([new Uint8Array(8)]);
+      });
+      const createObjectURL = URL.createObjectURL;
+      URL.createObjectURL = () => 'blob:narration';
+      try {
+        const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
+        const pending = iter.next();
+        const reached = () =>
+          step === 'native load'
+            ? controlCalls.some((call) => call['action'] === 'load')
+            : loadBlob.mock.calls.length > 0;
+        await vi.waitFor(() => expect(reached()).toBe(true));
+        await client.stop();
+        finish();
 
-      expect(await pending).toEqual({ done: true, value: undefined });
-      expect(elements).toEqual([]);
-    } finally {
-      URL.createObjectURL = createObjectURL;
-    }
-  });
+        expect(await pending).toEqual({ done: true, value: undefined });
+        expect(elements).toEqual([]);
+      } finally {
+        URL.createObjectURL = createObjectURL;
+      }
+    },
+  );
 
   test('plays a paired local recording from its original path', async () => {
     await setup(null, linux);
@@ -378,36 +380,36 @@ describe('MediaOverlayClient on Linux Tauri', () => {
     expect(controlCalls.some((call) => call['action'] === 'abort')).toBe(true);
   });
 
-  test.each([
-    'speak',
-    'playback',
-  ])('suppresses a rejected load after %s cancellation', async (kind) => {
-    await setup(entry as BookMediaSource, linux);
-    const control = vi.mocked(invoke).getMockImplementation()!;
-    let rejectLoad!: (error: Error) => void;
-    const gate = new Promise<never>((_resolve, reject) => {
-      rejectLoad = reject;
-    });
-    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
-      const result = await control(cmd, args as Parameters<typeof invoke>[1]);
-      const payload = (args as { payload?: Record<string, unknown> })?.payload;
-      if (cmd === 'plugin:native-tts|playout_control' && payload?.['action'] === 'load') {
-        await gate;
-      }
-      return result;
-    });
-    const abort = new AbortController();
-    const pending = client.speak(section.ssmlForBlock(0)!, abort.signal).next();
-    await vi.waitFor(() =>
-      expect(controlCalls.some((call) => call['action'] === 'load')).toBe(true),
-    );
-    if (kind === 'speak') abort.abort();
-    else client.invalidatePlayback();
-    rejectLoad(new Error('Narration load cancelled'));
+  test.each(['speak', 'playback'])(
+    'suppresses a rejected load after %s cancellation',
+    async (kind) => {
+      await setup(entry as BookMediaSource, linux);
+      const control = vi.mocked(invoke).getMockImplementation()!;
+      let rejectLoad!: (error: Error) => void;
+      const gate = new Promise<never>((_resolve, reject) => {
+        rejectLoad = reject;
+      });
+      vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+        const result = await control(cmd, args as Parameters<typeof invoke>[1]);
+        const payload = (args as { payload?: Record<string, unknown> })?.payload;
+        if (cmd === 'plugin:native-tts|playout_control' && payload?.['action'] === 'load') {
+          await gate;
+        }
+        return result;
+      });
+      const abort = new AbortController();
+      const pending = client.speak(section.ssmlForBlock(0)!, abort.signal).next();
+      await vi.waitFor(() =>
+        expect(controlCalls.some((call) => call['action'] === 'load')).toBe(true),
+      );
+      if (kind === 'speak') abort.abort();
+      else client.invalidatePlayback();
+      rejectLoad(new Error('Narration load cancelled'));
 
-    expect(await pending).toEqual({ done: true, value: undefined });
-    expect(controlCalls.some((call) => call['action'] === 'resume')).toBe(false);
-  });
+      expect(await pending).toEqual({ done: true, value: undefined });
+      expect(controlCalls.some((call) => call['action'] === 'resume')).toBe(false);
+    },
+  );
 
   test('keeps Linux handover playback continuous without aborting the native session', async () => {
     await setup(entry as BookMediaSource, linux);

@@ -144,17 +144,20 @@ describe('NativeAppService.saveFile share gating', () => {
   test.each([
     ['100%25.epub', '100%.epub'],
     ['Report%2520Final.epub', 'Report%20Final.epub'],
-  ])('keeps the iOS picker URI encoded until the native copy: %s', async (encodedName, expected) => {
-    const service = await loadServiceWithOS('ios');
-    const uri = `file:///private/var/Inbox/${encodedName}`;
-    openDialogMock.mockResolvedValueOnce([uri]);
+  ])(
+    'keeps the iOS picker URI encoded until the native copy: %s',
+    async (encodedName, expected) => {
+      const service = await loadServiceWithOS('ios');
+      const uri = `file:///private/var/Inbox/${encodedName}`;
+      openDialogMock.mockResolvedValueOnce([uri]);
 
-    const [selected] = await service.selectFiles('Select Books', ['epub']);
-    const file = await service.openFile(selected!, 'None');
+      const [selected] = await service.selectFiles('Select Books', ['epub']);
+      const file = await service.openFile(selected!, 'None');
 
-    expect(copyURIToPathMock).toHaveBeenCalledWith(expect.objectContaining({ uri }));
-    expect(file.name).toBe(expected);
-  });
+      expect(copyURIToPathMock).toHaveBeenCalledWith(expect.objectContaining({ uri }));
+      expect(file.name).toBe(expected);
+    },
+  );
 
   test.each([
     ['https://example.com/manual.pdf#zoom=1.25', undefined, 'manual.pdf'],

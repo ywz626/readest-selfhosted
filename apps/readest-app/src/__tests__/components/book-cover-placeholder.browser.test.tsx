@@ -36,33 +36,32 @@ describe('Classic placeholder covers', () => {
     }
   });
 
-  it.each([
-    'default-light',
-    'default-dark',
-    'sepia-light',
-  ])('switches to theme paper, ink and a crisp border on e-ink (%s)', (theme) => {
-    document.documentElement.setAttribute('data-theme', theme);
-    const { container } = render(<BookCover book={book} />);
-    const cover = container.querySelector<HTMLElement>('.fallback-cover')!;
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = 'var(--color-base-100)';
-    probe.style.color = 'var(--color-base-content)';
-    container.append(probe);
-    const { backgroundColor: paper, color: ink } = getComputedStyle(probe);
+  it.each(['default-light', 'default-dark', 'sepia-light'])(
+    'switches to theme paper, ink and a crisp border on e-ink (%s)',
+    (theme) => {
+      document.documentElement.setAttribute('data-theme', theme);
+      const { container } = render(<BookCover book={book} />);
+      const cover = container.querySelector<HTMLElement>('.fallback-cover')!;
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--color-base-100)';
+      probe.style.color = 'var(--color-base-content)';
+      container.append(probe);
+      const { backgroundColor: paper, color: ink } = getComputedStyle(probe);
 
-    document.documentElement.setAttribute('data-eink', 'true');
-    const style = getComputedStyle(cover);
-    expect(style.backgroundColor).toBe(paper);
-    expect(style.color).toBe(ink);
-    expect(style.borderColor).toBe(ink);
-    expect(style.borderTopWidth).toBe('1px');
-    expect(style.boxShadow).toBe('none');
-    expect(getComputedStyle(cover.querySelector('.fallback-cover-spine')!).opacity).toBe('1');
-    expect(getComputedStyle(cover.querySelector('.fallback-cover-author')!).color).toBe(ink);
+      document.documentElement.setAttribute('data-eink', 'true');
+      const style = getComputedStyle(cover);
+      expect(style.backgroundColor).toBe(paper);
+      expect(style.color).toBe(ink);
+      expect(style.borderColor).toBe(ink);
+      expect(style.borderTopWidth).toBe('1px');
+      expect(style.boxShadow).toBe('none');
+      expect(getComputedStyle(cover.querySelector('.fallback-cover-spine')!).opacity).toBe('1');
+      expect(getComputedStyle(cover.querySelector('.fallback-cover-author')!).color).toBe(ink);
 
-    document.documentElement.removeAttribute('data-eink');
-    expect(getComputedStyle(cover).backgroundColor).toBe('rgb(161, 85, 67)');
-  });
+      document.documentElement.removeAttribute('data-eink');
+      expect(getComputedStyle(cover).backgroundColor).toBe('rgb(161, 85, 67)');
+    },
+  );
 
   for (const coverFit of ['crop', 'fit'] as const) {
     for (const mode of ['grid', 'list', 'preview'] as const) {

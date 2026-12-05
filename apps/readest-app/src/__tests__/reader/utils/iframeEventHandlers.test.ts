@@ -312,41 +312,41 @@ describe('iframeEventHandlers click gestures', () => {
   // from it) must not turn the page behind the dialog.
   // A modal shows it is open with the `open` attribute, or with daisyUI's
   // `modal-open` class (the passphrase prompt, the app lock dialog).
-  test.each([
-    'open',
-    'modal-open',
-  ])('keys typed in the book do nothing while a dialog is open (%s)', async (how) => {
-    const { eventDispatcher } = await import('@/utils/event');
-    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatchSync');
-    const { handleKeydown } = await importHandlers();
-    const dialog = document.createElement('dialog');
-    if (how === 'open') dialog.setAttribute('open', '');
-    else dialog.className = 'modal modal-open';
-    document.body.appendChild(dialog);
-    const keyEvent = {
-      key: 'ArrowRight',
-      code: 'ArrowRight',
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: false,
-      metaKey: false,
-      repeat: false,
-      target: null,
-      getModifierState: () => false,
-      preventDefault: vi.fn(),
-      stopImmediatePropagation: vi.fn(),
-    } as unknown as KeyboardEvent;
-    try {
-      handleKeydown('book-1', keyEvent);
-    } finally {
-      dialog.remove();
-    }
-    expect(dispatchSpy).not.toHaveBeenCalled();
-    expect(postedTypes(postSpy)).not.toContain('iframe-keydown');
+  test.each(['open', 'modal-open'])(
+    'keys typed in the book do nothing while a dialog is open (%s)',
+    async (how) => {
+      const { eventDispatcher } = await import('@/utils/event');
+      const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatchSync');
+      const { handleKeydown } = await importHandlers();
+      const dialog = document.createElement('dialog');
+      if (how === 'open') dialog.setAttribute('open', '');
+      else dialog.className = 'modal modal-open';
+      document.body.appendChild(dialog);
+      const keyEvent = {
+        key: 'ArrowRight',
+        code: 'ArrowRight',
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        metaKey: false,
+        repeat: false,
+        target: null,
+        getModifierState: () => false,
+        preventDefault: vi.fn(),
+        stopImmediatePropagation: vi.fn(),
+      } as unknown as KeyboardEvent;
+      try {
+        handleKeydown('book-1', keyEvent);
+      } finally {
+        dialog.remove();
+      }
+      expect(dispatchSpy).not.toHaveBeenCalled();
+      expect(postedTypes(postSpy)).not.toContain('iframe-keydown');
 
-    handleKeydown('book-1', keyEvent);
-    expect(postedTypes(postSpy)).toContain('iframe-keydown');
-  });
+      handleKeydown('book-1', keyEvent);
+      expect(postedTypes(postSpy)).toContain('iframe-keydown');
+    },
+  );
 
   // A popup over the book (the instant dictionary) is closed by Escape typed
   // in the book: only a modal dialog takes the book's keys away.
@@ -1257,20 +1257,20 @@ describe('image viewer gesture (#7145)', () => {
     expect(messages.map((m) => m['type'])).not.toContain('iframe-single-click');
   });
 
-  test.each([
-    false,
-    true,
-  ])('long press: a 300ms press stays a page click (fixed layout: %s)', async (isFixedLayout) => {
-    const handlers = await importHandlers();
-    handlers.setImageViewerGesture('book-1', 'longPress');
+  test.each([false, true])(
+    'long press: a 300ms press stays a page click (fixed layout: %s)',
+    async (isFixedLayout) => {
+      const handlers = await importHandlers();
+      handlers.setImageViewerGesture('book-1', 'longPress');
 
-    click(handlers, isFixedLayout, image(), 300);
+      click(handlers, isFixedLayout, image(), 300);
 
-    expect(postedMessages().map((m) => m['type'])).not.toContain('iframe-open-media');
-    expect(postedMessages()).toContainEqual(
-      expect.objectContaining({ type: 'iframe-single-click' }),
-    );
-  });
+      expect(postedMessages().map((m) => m['type'])).not.toContain('iframe-open-media');
+      expect(postedMessages()).toContainEqual(
+        expect.objectContaining({ type: 'iframe-single-click' }),
+      );
+    },
+  );
 
   test.each([0, 600])('long press: linked images open only after a hold (%sms)', async (holdMs) => {
     const handlers = await importHandlers();
@@ -1304,46 +1304,44 @@ describe('image viewer gesture (#7145)', () => {
     { holdMs: 600, isFixedLayout: false, note: false, opens: true },
     { holdMs: 600, isFixedLayout: true, note: false, opens: false },
     { holdMs: 600, isFixedLayout: false, note: true, opens: false },
-  ])('linked DOM click: $holdMs ms, fixed: $isFixedLayout, note: $note', async ({
-    holdMs,
-    isFixedLayout,
-    note,
-    opens,
-  }) => {
-    const handlers = await importHandlers();
-    handlers.setImageViewerGesture('book-1', 'longPress');
-    const link = document.createElement('a');
-    link.href = '#figure';
-    if (note) link.setAttribute('role', 'doc-noteref');
-    const img = image();
-    link.append(img);
-    document.body.append(link);
-    const navigate = vi.fn((event: Event) => event.preventDefault());
-    const capture = (event: MouseEvent) =>
-      handlers.handleClickCapture('book-1', event, isFixedLayout);
-    const bubble = (event: MouseEvent) =>
-      handlers.handleClick('book-1', { current: false }, isFixedLayout, false, event);
-    // Foliate installs its bubble listener before the reader's load listeners.
-    document.addEventListener('click', navigate);
-    document.addEventListener('click', capture, true);
-    document.addEventListener('click', bubble);
-    try {
-      handlers.handleMousedown('book-1', mouseEvent({ target: img }));
-      vi.advanceTimersByTime(holdMs);
-      handlers.handleMouseup('book-1', mouseEvent({ target: img }));
-      img.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-      vi.advanceTimersByTime(260);
-      expect(navigate).toHaveBeenCalledTimes(opens ? 0 : 1);
-      expect(postedMessages().filter((m) => m['type'] === 'iframe-open-media')).toHaveLength(
-        opens ? 1 : 0,
-      );
-    } finally {
-      document.removeEventListener('click', navigate);
-      document.removeEventListener('click', capture, true);
-      document.removeEventListener('click', bubble);
-      link.remove();
-    }
-  });
+  ])(
+    'linked DOM click: $holdMs ms, fixed: $isFixedLayout, note: $note',
+    async ({ holdMs, isFixedLayout, note, opens }) => {
+      const handlers = await importHandlers();
+      handlers.setImageViewerGesture('book-1', 'longPress');
+      const link = document.createElement('a');
+      link.href = '#figure';
+      if (note) link.setAttribute('role', 'doc-noteref');
+      const img = image();
+      link.append(img);
+      document.body.append(link);
+      const navigate = vi.fn((event: Event) => event.preventDefault());
+      const capture = (event: MouseEvent) =>
+        handlers.handleClickCapture('book-1', event, isFixedLayout);
+      const bubble = (event: MouseEvent) =>
+        handlers.handleClick('book-1', { current: false }, isFixedLayout, false, event);
+      // Foliate installs its bubble listener before the reader's load listeners.
+      document.addEventListener('click', navigate);
+      document.addEventListener('click', capture, true);
+      document.addEventListener('click', bubble);
+      try {
+        handlers.handleMousedown('book-1', mouseEvent({ target: img }));
+        vi.advanceTimersByTime(holdMs);
+        handlers.handleMouseup('book-1', mouseEvent({ target: img }));
+        img.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        vi.advanceTimersByTime(260);
+        expect(navigate).toHaveBeenCalledTimes(opens ? 0 : 1);
+        expect(postedMessages().filter((m) => m['type'] === 'iframe-open-media')).toHaveLength(
+          opens ? 1 : 0,
+        );
+      } finally {
+        document.removeEventListener('click', navigate);
+        document.removeEventListener('click', capture, true);
+        document.removeEventListener('click', bubble);
+        link.remove();
+      }
+    },
+  );
 
   test('tap: a held mouse button on an image opens nothing', async () => {
     const handlers = await importHandlers();

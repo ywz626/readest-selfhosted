@@ -310,21 +310,21 @@ describe('bookshelf dragging', () => {
     expect(mocks.drop).not.toHaveBeenCalled();
   });
 
-  it.each([
-    'grid',
-    'list',
-  ] as const)('reorders %s items without opening or selecting the dragged book', async (layout) => {
-    await page.viewport(390, 900);
-    mount(layout);
-    const point = await drag('Alpha', 'Gamma', false, layout);
-    fireEvent.pointerUp(card('Alpha'), { ...point, pointerId: 1, pointerType: 'mouse' });
-    fireEvent.mouseUp(document, point);
-    expect(mocks.drop).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'after', source: books[0], target: books[2] }),
-    );
-    expect(mocks.open).not.toHaveBeenCalled();
-    expect(mocks.select).not.toHaveBeenCalled();
-  });
+  it.each(['grid', 'list'] as const)(
+    'reorders %s items without opening or selecting the dragged book',
+    async (layout) => {
+      await page.viewport(390, 900);
+      mount(layout);
+      const point = await drag('Alpha', 'Gamma', false, layout);
+      fireEvent.pointerUp(card('Alpha'), { ...point, pointerId: 1, pointerType: 'mouse' });
+      fireEvent.mouseUp(document, point);
+      expect(mocks.drop).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: 'after', source: books[0], target: books[2] }),
+      );
+      expect(mocks.open).not.toHaveBeenCalled();
+      expect(mocks.select).not.toHaveBeenCalled();
+    },
+  );
   it('groups only after dwelling over the center, then cancels safely with Escape', async () => {
     mount();
     const point = await drag('Alpha', 'Beta', true);

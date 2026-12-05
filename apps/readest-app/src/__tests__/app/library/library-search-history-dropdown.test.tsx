@@ -101,22 +101,22 @@ describe('library search history dropdown', () => {
     expect(screen.queryByRole('region', { name: 'Search history' })).toBeNull();
   });
 
-  it.each([
-    'remove',
-    'clear',
-  ] as const)('applies pending book input before history %s', (action) => {
-    addLibrarySearchHistory('Dune', 'books');
-    apply.mockImplementationOnce((term: string) => addLibrarySearchHistory(term, 'books'));
-    render(<Header />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Dune' } });
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: action === 'remove' ? 'Remove Dune from search history' : 'Clear search history',
-      }),
-    );
-    expect(apply).toHaveBeenCalledWith('Dune');
-    expect(loadLibrarySearchHistory('books')).toEqual([]);
-  });
+  it.each(['remove', 'clear'] as const)(
+    'applies pending book input before history %s',
+    (action) => {
+      addLibrarySearchHistory('Dune', 'books');
+      apply.mockImplementationOnce((term: string) => addLibrarySearchHistory(term, 'books'));
+      render(<Header />);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Dune' } });
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: action === 'remove' ? 'Remove Dune from search history' : 'Clear search history',
+        }),
+      );
+      expect(apply).toHaveBeenCalledWith('Dune');
+      expect(loadLibrarySearchHistory('books')).toEqual([]);
+    },
+  );
 
   it('saves an explicitly submitted book query and refreshes history recency', () => {
     render(<Header />);

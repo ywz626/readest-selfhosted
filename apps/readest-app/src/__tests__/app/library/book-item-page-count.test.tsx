@@ -39,14 +39,14 @@ const props = {
 afterEach(cleanup);
 
 describe('page count under the title of library books (#6909)', () => {
-  it.each([
-    'grid',
-    'list',
-  ] as const)('shows the count under the title of an unopened book in %s view, not on the cover', (mode) => {
-    const { container } = render(<BookItem {...props} book={book} mode={mode} pageCount={412} />);
-    const label = screen.getByText('412 pages');
-    expect(container.querySelector('.bookitem-main')!.contains(label)).toBe(false);
-  });
+  it.each(['grid', 'list'] as const)(
+    'shows the count under the title of an unopened book in %s view, not on the cover',
+    (mode) => {
+      const { container } = render(<BookItem {...props} book={book} mode={mode} pageCount={412} />);
+      const label = screen.getByText('412 pages');
+      expect(container.querySelector('.bookitem-main')!.contains(label)).toBe(false);
+    },
+  );
 
   it('follows the reading progress of a book being read, without a separator', () => {
     render(

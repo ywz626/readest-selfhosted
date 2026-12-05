@@ -340,21 +340,24 @@ describe('createBookGroups', () => {
       ],
       ['sv', 'Lindgren, Astrid och Wikland, Ilon', ['Lindgren, Astrid', 'Wikland, Ilon']],
       ['ja', 'Murakami, Haruki、Rubin, Jay', ['Murakami, Haruki', 'Rubin, Jay']],
-    ])('should keep each "Last, First" creator of a %s book as one author', (lang, author, creators) => {
-      const books = [
-        createMockBook({
-          hash: '1',
-          author,
-          primaryLanguage: lang,
-          metadata: { author: asCreators(creators) },
-        }),
-      ];
+    ])(
+      'should keep each "Last, First" creator of a %s book as one author',
+      (lang, author, creators) => {
+        const books = [
+          createMockBook({
+            hash: '1',
+            author,
+            primaryLanguage: lang,
+            metadata: { author: asCreators(creators) },
+          }),
+        ];
 
-      const result = createBookGroups(books, LibraryGroupByType.Author);
+        const result = createBookGroups(books, LibraryGroupByType.Author);
 
-      const groups = result.filter((item): item is BooksGroup => 'books' in item);
-      expect(groups.map((g) => g.name)).toEqual(creators);
-    });
+        const groups = result.filter((item): item is BooksGroup => 'books' in item);
+        expect(groups.map((g) => g.name)).toEqual(creators);
+      },
+    );
 
     // An EPUB's lone dc:creator, or the name an OPDS feed gives, is one person.
     it.each([

@@ -64,62 +64,65 @@ describe('PDF highlights stay within their line (#7853)', () => {
   it.each([
     ['an upright page', 0],
     ['a rotated page', 1],
-  ])('keeps the strips of adjacent lines apart on %s when the system font is tall', async (_, index) => {
-    await addTallFont(window);
-    const response = await fetch(
-      new URL('../fixtures/data/repro-7853-tight-leading.pdf', import.meta.url),
-    );
-    const file = new File([await response.arrayBuffer()], 'repro-7853-tight-leading.pdf', {
-      type: 'application/pdf',
-    });
-    const book = (await makePDF(file)) as unknown as PDFBook;
-    const { fontFamilyMap } = (globalThis as unknown as { pdfjsLib: PDFJS }).pdfjsLib.TextLayer;
-    const saved = new Map(fontFamilyMap);
-    try {
-      // The system answers pdf.js's generic family with a tall font.
-      for (const family of GENERIC_FAMILIES) fontFamilyMap.set(family, TALL_FONT);
-      const page = await book.sections[index]!.load();
-      iframe = document.createElement('iframe');
-      iframe.style.cssText = 'width:792px;height:792px;border:0';
-      const loaded = new Promise((resolve) =>
-        iframe!.addEventListener('load', resolve, { once: true }),
+  ])(
+    'keeps the strips of adjacent lines apart on %s when the system font is tall',
+    async (_, index) => {
+      await addTallFont(window);
+      const response = await fetch(
+        new URL('../fixtures/data/repro-7853-tight-leading.pdf', import.meta.url),
       );
-      iframe.src = page.src;
-      document.body.append(iframe);
-      await loaded;
-      await addTallFont(iframe.contentWindow as Window & typeof globalThis);
-      const doc = iframe.contentDocument!;
-      await page.onZoom({ doc, scale: 1, pageColors: undefined });
+      const file = new File([await response.arrayBuffer()], 'repro-7853-tight-leading.pdf', {
+        type: 'application/pdf',
+      });
+      const book = (await makePDF(file)) as unknown as PDFBook;
+      const { fontFamilyMap } = (globalThis as unknown as { pdfjsLib: PDFJS }).pdfjsLib.TextLayer;
+      const saved = new Map(fontFamilyMap);
+      try {
+        // The system answers pdf.js's generic family with a tall font.
+        for (const family of GENERIC_FAMILIES) fontFamilyMap.set(family, TALL_FONT);
+        const page = await book.sections[index]!.load();
+        iframe = document.createElement('iframe');
+        iframe.style.cssText = 'width:792px;height:792px;border:0';
+        const loaded = new Promise((resolve) =>
+          iframe!.addEventListener('load', resolve, { once: true }),
+        );
+        iframe.src = page.src;
+        document.body.append(iframe);
+        await loaded;
+        await addTallFont(iframe.contentWindow as Window & typeof globalThis);
+        const doc = iframe.contentDocument!;
+        await page.onZoom({ doc, scale: 1, pageColors: undefined });
 
-      const spans = [...doc.querySelectorAll<HTMLElement>('.textLayer span')];
-      expect(getComputedStyle(spans[0]!).fontFamily).toBe(TALL_FONT);
-      const line = (start: string) => spans.find((span) => span.textContent?.startsWith(start))!;
-      // "precept is self-evident today when the tempo" over "of change is
-      // increasing exponentially", as in the report.
-      const first = line('seeks new answers');
-      const last = line('of change is');
-      const range = doc.createRange();
-      range.setStart(first.firstChild!, 0);
-      range.setEnd(last.firstChild!, last.firstChild!.textContent!.length);
+        const spans = [...doc.querySelectorAll<HTMLElement>('.textLayer span')];
+        expect(getComputedStyle(spans[0]!).fontFamily).toBe(TALL_FONT);
+        const line = (start: string) => spans.find((span) => span.textContent?.startsWith(start))!;
+        // "precept is self-evident today when the tempo" over "of change is
+        // increasing exponentially", as in the report.
+        const first = line('seeks new answers');
+        const last = line('of change is');
+        const range = doc.createRange();
+        range.setStart(first.firstChild!, 0);
+        range.setEnd(last.firstChild!, last.firstChild!.textContent!.length);
 
-      const overlayer = new Overlayer(doc);
-      doc.body.append(overlayer.element);
-      overlayer.add('highlight', range, Overlayer.highlight);
+        const overlayer = new Overlayer(doc);
+        doc.body.append(overlayer.element);
+        overlayer.add('highlight', range, Overlayer.highlight);
 
-      const lines = strips(overlayer);
-      expect(lines).toHaveLength(2);
-      expect(overlap(lines[0]!, lines[1]!), 'area where the two lines overlap').toBeCloseTo(0, 1);
-      // Across the line, each strip is the span's own box: the glyphs' size in
-      // the PDF.
-      const box = first.getBoundingClientRect();
-      const across = (b: Box) => Math.min(b.width, b.height);
-      for (const strip of lines) expect(across(strip)).toBeCloseTo(across(box), 0);
-    } finally {
-      fontFamilyMap.clear();
-      for (const [family, value] of saved) fontFamilyMap.set(family, value);
-      book.destroy?.();
-    }
-  });
+        const lines = strips(overlayer);
+        expect(lines).toHaveLength(2);
+        expect(overlap(lines[0]!, lines[1]!), 'area where the two lines overlap').toBeCloseTo(0, 1);
+        // Across the line, each strip is the span's own box: the glyphs' size in
+        // the PDF.
+        const box = first.getBoundingClientRect();
+        const across = (b: Box) => Math.min(b.width, b.height);
+        for (const strip of lines) expect(across(strip)).toBeCloseTo(across(box), 0);
+      } finally {
+        fontFamilyMap.clear();
+        for (const [family, value] of saved) fontFamilyMap.set(family, value);
+        book.destroy?.();
+      }
+    },
+  );
 
   // Only a text layer pdf.js rendered is clipped. A book's own markup keeps
   // the text's height, even a `textLayer` class with a box shorter than its

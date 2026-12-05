@@ -60,15 +60,14 @@ describe('account deletion confirmation (#7251)', () => {
     expect(dialog.textContent).toContain('All your data in the cloud will be permanently deleted.');
   });
 
-  it.each<UserPlan>([
-    'plus',
-    'pro',
-    'purchase',
-  ])('warns about paid benefits for %s accounts', (plan) => {
-    renderActions(plan);
-    openAccountDeletion();
-    expect(screen.getByText('This account has a paid plan or purchases.')).toBeTruthy();
-  });
+  it.each<UserPlan>(['plus', 'pro', 'purchase'])(
+    'warns about paid benefits for %s accounts',
+    (plan) => {
+      renderActions(plan);
+      openAccountDeletion();
+      expect(screen.getByText('This account has a paid plan or purchases.')).toBeTruthy();
+    },
+  );
 
   it('warns about a customization purchase even on the free plan', () => {
     renderActions('free', true);

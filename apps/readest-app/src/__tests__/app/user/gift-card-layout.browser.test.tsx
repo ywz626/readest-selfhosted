@@ -73,16 +73,17 @@ const CREAM_PLATE = [244, 236, 216];
 afterEach(() => cleanup());
 
 describe('gift card layout', () => {
-  it.each([
-    320, 360, 375, 390, 414, 1280,
-  ])('a 300-character message stays between To and the signature at %ipx', async (width) => {
-    const { messageBox, to, signature, plate } = await renderCard(width, LONG);
+  it.each([320, 360, 375, 390, 414, 1280])(
+    'a 300-character message stays between To and the signature at %ipx',
+    async (width) => {
+      const { messageBox, to, signature, plate } = await renderCard(width, LONG);
 
-    expect(messageBox.top).toBeGreaterThanOrEqual(to.bottom);
-    expect(messageBox.bottom).toBeLessThanOrEqual(signature.top);
-    expect(messageBox.left).toBeGreaterThanOrEqual(plate.left);
-    expect(messageBox.right).toBeLessThanOrEqual(plate.right);
-  });
+      expect(messageBox.top).toBeGreaterThanOrEqual(to.bottom);
+      expect(messageBox.bottom).toBeLessThanOrEqual(signature.top);
+      expect(messageBox.left).toBeGreaterThanOrEqual(plate.left);
+      expect(messageBox.right).toBeLessThanOrEqual(plate.right);
+    },
+  );
 
   it.each([390, 1280])('a 300-character message is shown whole at %ipx', async (width) => {
     const { message } = await renderCard(width, LONG);

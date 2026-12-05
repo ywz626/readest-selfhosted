@@ -574,61 +574,61 @@ describe('a toolbar with more tools than fit', () => {
   }));
   const { rows, columns } = getToolbarGrid(allTools.length, POPUP_W);
 
-  it.each([
-    'up',
-    'down',
-    'left',
-    'right',
-  ] as const)('shows every tool, in rows, with the strip beside them (%s)', async (dir) => {
-    const vertical = dir === 'left' || dir === 'right';
-    const point = { x: 200, y: 200 };
-    const { container } = render(
-      <div style={{ position: 'fixed', left: 0, top: 0, width: 700, height: 600 }}>
-        <AnnotationPopup
-          bookKey='test'
-          dir='ltr'
-          isVertical={vertical}
-          buttons={allTools}
-          notes={[]}
-          position={{ dir, point }}
-          trianglePosition={{ dir, point: { x: point.x, y: point.y + 20 } }}
-          highlightOptionsVisible
-          selectedStyle='highlight'
-          selectedColor='yellow'
-          popupWidth={POPUP_W}
-          popupHeight={POPUP_H * rows}
-          toolbarColumns={columns}
-          onHighlight={vi.fn()}
-          onDismiss={vi.fn()}
-        />
-      </div>,
-    );
-    const popup = container.querySelector<HTMLElement>('#popup-container')!.getBoundingClientRect();
-    const tools = [...container.querySelectorAll('.selection-buttons button')].map((button) =>
-      button.getBoundingClientRect(),
-    );
-    expect(rows).toBe(2);
-    expect(tools).toHaveLength(allTools.length);
-    for (const tool of tools) {
-      expect(tool.left).toBeGreaterThanOrEqual(popup.left);
-      expect(tool.right).toBeLessThanOrEqual(popup.right);
-      expect(tool.top).toBeGreaterThanOrEqual(popup.top);
-      expect(tool.bottom).toBeLessThanOrEqual(popup.bottom);
-    }
-    const lines = new Set(tools.map((tool) => Math.round(vertical ? tool.left : tool.top)));
-    expect(lines.size).toBe(rows);
-
-    const options = container.querySelector<HTMLElement>('.highlight-options')!;
-    await vi.waitFor(() => {
-      for (const button of options.querySelectorAll('button')) {
-        const rect = button.getBoundingClientRect();
-        const clear = vertical
-          ? rect.right <= popup.left || rect.left >= popup.right
-          : rect.bottom <= popup.top || rect.top >= popup.bottom;
-        expect(clear).toBe(true);
+  it.each(['up', 'down', 'left', 'right'] as const)(
+    'shows every tool, in rows, with the strip beside them (%s)',
+    async (dir) => {
+      const vertical = dir === 'left' || dir === 'right';
+      const point = { x: 200, y: 200 };
+      const { container } = render(
+        <div style={{ position: 'fixed', left: 0, top: 0, width: 700, height: 600 }}>
+          <AnnotationPopup
+            bookKey='test'
+            dir='ltr'
+            isVertical={vertical}
+            buttons={allTools}
+            notes={[]}
+            position={{ dir, point }}
+            trianglePosition={{ dir, point: { x: point.x, y: point.y + 20 } }}
+            highlightOptionsVisible
+            selectedStyle='highlight'
+            selectedColor='yellow'
+            popupWidth={POPUP_W}
+            popupHeight={POPUP_H * rows}
+            toolbarColumns={columns}
+            onHighlight={vi.fn()}
+            onDismiss={vi.fn()}
+          />
+        </div>,
+      );
+      const popup = container
+        .querySelector<HTMLElement>('#popup-container')!
+        .getBoundingClientRect();
+      const tools = [...container.querySelectorAll('.selection-buttons button')].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(rows).toBe(2);
+      expect(tools).toHaveLength(allTools.length);
+      for (const tool of tools) {
+        expect(tool.left).toBeGreaterThanOrEqual(popup.left);
+        expect(tool.right).toBeLessThanOrEqual(popup.right);
+        expect(tool.top).toBeGreaterThanOrEqual(popup.top);
+        expect(tool.bottom).toBeLessThanOrEqual(popup.bottom);
       }
-    });
-  });
+      const lines = new Set(tools.map((tool) => Math.round(vertical ? tool.left : tool.top)));
+      expect(lines.size).toBe(rows);
+
+      const options = container.querySelector<HTMLElement>('.highlight-options')!;
+      await vi.waitFor(() => {
+        for (const button of options.querySelectorAll('button')) {
+          const rect = button.getBoundingClientRect();
+          const clear = vertical
+            ? rect.right <= popup.left || rect.left >= popup.right
+            : rect.bottom <= popup.top || rect.top >= popup.bottom;
+          expect(clear).toBe(true);
+        }
+      });
+    },
+  );
 });
 
 // A separator groups the tools: a line midway between two tools of one row,
@@ -712,26 +712,27 @@ describe('toolbar separators', () => {
     }
   });
 
-  it.each(
-    layouts,
-  )('in wrapped rows, draws it on the grid line and none at a row start (%o)', (layout) => {
-    const buttons = tools([3, 5, 8]).slice(0, 10);
-    const { rows, columns } = getToolbarGrid(buttons.length, POPUP_W);
-    expect(columns).toBe(5);
-    const { tools: rects, lines } = renderPopup(buttons, layout, {
-      width: POPUP_W,
-      height: POPUP_H * rows,
-      columns,
-    });
-    // Tool 5 starts the second row, so its separator draws nothing.
-    expect(lines).toHaveLength(2);
-    for (const [line, after] of [
-      [lines[0]!, 3],
-      [lines[1]!, 8],
-    ] as const) {
-      expectMidway(layout.vertical, line, rects[after - 1]!, rects[after]!);
-    }
-  });
+  it.each(layouts)(
+    'in wrapped rows, draws it on the grid line and none at a row start (%o)',
+    (layout) => {
+      const buttons = tools([3, 5, 8]).slice(0, 10);
+      const { rows, columns } = getToolbarGrid(buttons.length, POPUP_W);
+      expect(columns).toBe(5);
+      const { tools: rects, lines } = renderPopup(buttons, layout, {
+        width: POPUP_W,
+        height: POPUP_H * rows,
+        columns,
+      });
+      // Tool 5 starts the second row, so its separator draws nothing.
+      expect(lines).toHaveLength(2);
+      for (const [line, after] of [
+        [lines[0]!, 3],
+        [lines[1]!, 8],
+      ] as const) {
+        expectMidway(layout.vertical, line, rects[after - 1]!, rects[after]!);
+      }
+    },
+  );
 
   it('a toolbar without separators draws no line', () => {
     const { lines } = renderPopup(tools([]).slice(0, 4), layouts[0]!, {

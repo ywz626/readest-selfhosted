@@ -184,73 +184,74 @@ describe('bookshelf persistence and sync integration', () => {
     expect(read().sort.by).toBe('title');
     expect(read().manualOrder?.['group:']).toEqual(['b:second', 'b:first']);
   });
-  it.each([
-    false,
-    true,
-  ])('recovers a whole order after a crash interrupts chunk journal writes (anonymous: %s)', async (anonymous) => {
-    if (anonymous) {
-      localStorage.removeItem('user');
-      mocks.userId = '';
-    }
-    const ids = Array.from({ length: 600 }, (_, i) => `b:${i.toString(16).padStart(32, '0')}`);
-    await updateBookshelf(env, 'default', (shelf) => ({
-      ...shelf,
-      manualOrder: { 'group:': ids },
-    }));
-    const previous = JSON.parse(JSON.stringify(useSettingsStore.getState().settings));
-    const storage = localStorage;
-    const write = storage.setItem.bind(storage);
-    let count = 0;
-    const interrupted = vi.fn((key: string, value: string) => {
-      if (key.startsWith('readest.bookshelf.pending.v1:') && ++count === 2)
-        throw new DOMException('Interrupted write', 'QuotaExceededError');
-      write(key, value);
-    });
-    // happy-dom binds Storage methods before this test installs its failure;
-    // a prototype spy would miss those calls. Delegate to the real storage.
-    vi.stubGlobal('localStorage', {
-      getItem: storage.getItem.bind(storage),
-      setItem: interrupted,
-      removeItem: storage.removeItem.bind(storage),
-      clear: storage.clear.bind(storage),
-      key: storage.key.bind(storage),
-      get length() {
-        return storage.length;
-      },
-    });
-    try {
-      await expect(
-        updateBookshelf(env, 'default', (shelf) => ({
-          ...shelf,
-          manualOrder: { 'group:': [...ids].reverse() },
-        })),
-      ).rejects.toThrow('Interrupted write');
-    } finally {
-      vi.unstubAllGlobals();
-    }
-    useSettingsStore.setState({ settings: previous });
-    await replayBookshelfOperations(env);
-    expect(
-      readBookshelves(useSettingsStore.getState().settings).find((shelf) => shelf.id === 'default')
-        ?.manualOrder?.['group:'],
-    ).toEqual([...ids].reverse());
-    expect(
-      Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).some(
-        (key) => key?.startsWith('readest.bookshelf.batch.v1:'),
-      ),
-    ).toBe(false);
-    if (anonymous) {
-      mocks.userId = 'account';
-      localStorage.setItem('user', JSON.stringify({ id: 'account' }));
-      mocks.connected = true;
+  it.each([false, true])(
+    'recovers a whole order after a crash interrupts chunk journal writes (anonymous: %s)',
+    async (anonymous) => {
+      if (anonymous) {
+        localStorage.removeItem('user');
+        mocks.userId = '';
+      }
+      const ids = Array.from({ length: 600 }, (_, i) => `b:${i.toString(16).padStart(32, '0')}`);
+      await updateBookshelf(env, 'default', (shelf) => ({
+        ...shelf,
+        manualOrder: { 'group:': ids },
+      }));
+      const previous = JSON.parse(JSON.stringify(useSettingsStore.getState().settings));
+      const storage = localStorage;
+      const write = storage.setItem.bind(storage);
+      let count = 0;
+      const interrupted = vi.fn((key: string, value: string) => {
+        if (key.startsWith('readest.bookshelf.pending.v1:') && ++count === 2)
+          throw new DOMException('Interrupted write', 'QuotaExceededError');
+        write(key, value);
+      });
+      // happy-dom binds Storage methods before this test installs its failure;
+      // a prototype spy would miss those calls. Delegate to the real storage.
+      vi.stubGlobal('localStorage', {
+        getItem: storage.getItem.bind(storage),
+        setItem: interrupted,
+        removeItem: storage.removeItem.bind(storage),
+        clear: storage.clear.bind(storage),
+        key: storage.key.bind(storage),
+        get length() {
+          return storage.length;
+        },
+      });
+      try {
+        await expect(
+          updateBookshelf(env, 'default', (shelf) => ({
+            ...shelf,
+            manualOrder: { 'group:': [...ids].reverse() },
+          })),
+        ).rejects.toThrow('Interrupted write');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      useSettingsStore.setState({ settings: previous });
       await replayBookshelfOperations(env);
       expect(
         readBookshelves(useSettingsStore.getState().settings).find(
           (shelf) => shelf.id === 'default',
         )?.manualOrder?.['group:'],
       ).toEqual([...ids].reverse());
-    }
-  });
+      expect(
+        Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).some(
+          (key) => key?.startsWith('readest.bookshelf.batch.v1:'),
+        ),
+      ).toBe(false);
+      if (anonymous) {
+        mocks.userId = 'account';
+        localStorage.setItem('user', JSON.stringify({ id: 'account' }));
+        mocks.connected = true;
+        await replayBookshelfOperations(env);
+        expect(
+          readBookshelves(useSettingsStore.getState().settings).find(
+            (shelf) => shelf.id === 'default',
+          )?.manualOrder?.['group:'],
+        ).toEqual([...ids].reverse());
+      }
+    },
+  );
 
   it('saves the order of 2000 books without exceeding the replica row size cap', async () => {
     const ids = Array.from({ length: 2000 }, (_, i) => `b:${i.toString(16).padStart(32, '0')}`);
@@ -300,43 +301,43 @@ describe('bookshelf persistence and sync integration', () => {
     );
   });
 
-  it.each([
-    false,
-    true,
-  ])('preserves stale-window edits after anonymous publication (acknowledged: %s)', async (acknowledged) => {
-    localStorage.removeItem('user');
-    mocks.userId = '';
-    const base = readBookshelves(useSettingsStore.getState().settings);
-    const custom = createBookshelf('Created in another window');
-    await saveBookshelfDraft(env, base, [...base, custom]);
-    const staleSettings = useSettingsStore.getState().settings;
-    expect(staleSettings.bookshelves?.rows[custom.id]?.localOnly).toBe(true);
+  it.each([false, true])(
+    'preserves stale-window edits after anonymous publication (acknowledged: %s)',
+    async (acknowledged) => {
+      localStorage.removeItem('user');
+      mocks.userId = '';
+      const base = readBookshelves(useSettingsStore.getState().settings);
+      const custom = createBookshelf('Created in another window');
+      await saveBookshelfDraft(env, base, [...base, custom]);
+      const staleSettings = useSettingsStore.getState().settings;
+      expect(staleSettings.bookshelves?.rows[custom.id]?.localOnly).toBe(true);
 
-    mocks.userId = 'account';
-    localStorage.setItem('user', JSON.stringify({ id: mocks.userId }));
-    mocks.connected = true;
-    await replayBookshelfOperations(env);
-    const published = mocks.markDirty.mock.calls[0]![0] as ReplicaRow;
-    const persistedSettings = useSettingsStore.getState().settings;
-    expect(persistedSettings.bookshelves?.rows[custom.id]?.user_id).toBe('account');
-    expect(persistedSettings.bookshelves?.rows[custom.id]?.localOnly).toBeUndefined();
-    if (acknowledged) acknowledgeBookshelfOperation(published);
+      mocks.userId = 'account';
+      localStorage.setItem('user', JSON.stringify({ id: mocks.userId }));
+      mocks.connected = true;
+      await replayBookshelfOperations(env);
+      const published = mocks.markDirty.mock.calls[0]![0] as ReplicaRow;
+      const persistedSettings = useSettingsStore.getState().settings;
+      expect(persistedSettings.bookshelves?.rows[custom.id]?.user_id).toBe('account');
+      expect(persistedSettings.bookshelves?.rows[custom.id]?.localOnly).toBeUndefined();
+      if (acknowledged) acknowledgeBookshelfOperation(published);
 
-    // The other window has not received the settings broadcast yet.
-    useSettingsStore.setState({ settings: staleSettings });
-    await saveBookshelfDraft(
-      env,
-      [...base, custom],
-      [...base, { ...custom, name: 'Edited after publication' }],
-    );
-    const pending = readPendingBookshelves().find((row) => row.replica_id === custom.id);
-    expect(pending?.fields_jsonb['definition']?.v).toMatchObject({
-      name: 'Edited after publication',
-    });
-    expect(
-      readBookshelves(useSettingsStore.getState().settings).find((s) => s.id === custom.id)?.name,
-    ).toBe('Edited after publication');
-  });
+      // The other window has not received the settings broadcast yet.
+      useSettingsStore.setState({ settings: staleSettings });
+      await saveBookshelfDraft(
+        env,
+        [...base, custom],
+        [...base, { ...custom, name: 'Edited after publication' }],
+      );
+      const pending = readPendingBookshelves().find((row) => row.replica_id === custom.id);
+      expect(pending?.fields_jsonb['definition']?.v).toMatchObject({
+        name: 'Edited after publication',
+      });
+      expect(
+        readBookshelves(useSettingsStore.getState().settings).find((s) => s.id === custom.id)?.name,
+      ).toBe('Edited after publication');
+    },
+  );
 
   it('discards anonymous shelves created and deleted locally, including stale cached state', async () => {
     localStorage.removeItem('user');

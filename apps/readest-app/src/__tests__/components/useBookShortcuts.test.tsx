@@ -217,22 +217,30 @@ describe('useBookShortcuts', () => {
     cleanup();
   });
 
-  it.each([
-    false,
-    true,
-  ])('keeps scroll-mode shortcut gestures in step for fixed layout=%s', (fixed) => {
-    currentBookData.isFixedLayout = fixed;
-    render(<Harness />);
-    shortcutState.actions?.['onToggleScrollMode']?.();
-    expect(currentViewSettings.scrolled).toBe(true);
-    expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'scrolled');
-    expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
-    mockApplyPageTurnAttributes.mockClear();
-    shortcutState.actions?.['onToggleScrollMode']?.();
-    expect(currentViewSettings.scrolled).toBe(false);
-    expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated');
-    expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
-  });
+  it.each([false, true])(
+    'keeps scroll-mode shortcut gestures in step for fixed layout=%s',
+    (fixed) => {
+      currentBookData.isFixedLayout = fixed;
+      render(<Harness />);
+      shortcutState.actions?.['onToggleScrollMode']?.();
+      expect(currentViewSettings.scrolled).toBe(true);
+      expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'scrolled');
+      expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(
+        mockView,
+        currentViewSettings,
+        fixed,
+      );
+      mockApplyPageTurnAttributes.mockClear();
+      shortcutState.actions?.['onToggleScrollMode']?.();
+      expect(currentViewSettings.scrolled).toBe(false);
+      expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated');
+      expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(
+        mockView,
+        currentViewSettings,
+        fixed,
+      );
+    },
+  );
 
   it('routes page-turn shortcuts to reading ruler movement when enabled', () => {
     const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatchSync').mockReturnValue(true);

@@ -197,47 +197,47 @@ describe('useAnnotationEditor applyAnnotationRange', () => {
     expect(setSelection).not.toHaveBeenCalled();
   });
 
-  test.each([
-    true,
-    false,
-  ])('a late range result cannot replace a newer commit (isDragging=%s)', async (isDragging) => {
-    const noted = { ...annotation, note: 'my note' } as BookNote;
-    h.annotations = [{ ...noted }];
-    const overlays = new Set([noted.cfi, `${NOTE_PREFIX}${noted.cfi}`]);
-    h.view.addAnnotation.mockImplementation(
-      (note: BookNote & { value?: string }, remove = false) => {
-        const value = note.value ?? note.cfi;
-        if (remove) overlays.delete(value);
-        else overlays.add(value);
-      },
-    );
-    h.view.getCFI.mockReturnValueOnce('stale-cfi').mockReturnValueOnce('committed-cfi');
-    const pending = Promise.withResolvers<string>();
-    const { result, setSelection, unmount } = setup(
-      noted,
-      vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue('committed text'),
-    );
+  test.each([true, false])(
+    'a late range result cannot replace a newer commit (isDragging=%s)',
+    async (isDragging) => {
+      const noted = { ...annotation, note: 'my note' } as BookNote;
+      h.annotations = [{ ...noted }];
+      const overlays = new Set([noted.cfi, `${NOTE_PREFIX}${noted.cfi}`]);
+      h.view.addAnnotation.mockImplementation(
+        (note: BookNote & { value?: string }, remove = false) => {
+          const value = note.value ?? note.cfi;
+          if (remove) overlays.delete(value);
+          else overlays.add(value);
+        },
+      );
+      h.view.getCFI.mockReturnValueOnce('stale-cfi').mockReturnValueOnce('committed-cfi');
+      const pending = Promise.withResolvers<string>();
+      const { result, setSelection, unmount } = setup(
+        noted,
+        vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue('committed text'),
+      );
 
-    const stale = result.current.applyAnnotationRange(range, 2, false, isDragging);
-    await result.current.applyAnnotationRange(range, 2, false, false);
-    pending.resolve('stale text');
-    await stale;
+      const stale = result.current.applyAnnotationRange(range, 2, false, isDragging);
+      await result.current.applyAnnotationRange(range, 2, false, false);
+      pending.resolve('stale text');
+      await stale;
 
-    expect(h.annotations[0]).toMatchObject({ cfi: 'committed-cfi', text: 'committed text' });
-    expect(h.updateBooknotes).toHaveBeenCalledTimes(1);
-    expect(h.saveConfig).toHaveBeenCalledTimes(1);
-    expect(setSelection).toHaveBeenCalledTimes(1);
-    expect(setSelection).toHaveBeenCalledWith(
-      expect.objectContaining({ cfi: 'committed-cfi', text: 'committed text' }),
-    );
-    unmount();
-    expect(overlays).toEqual(new Set(['committed-cfi', `${NOTE_PREFIX}committed-cfi`]));
+      expect(h.annotations[0]).toMatchObject({ cfi: 'committed-cfi', text: 'committed text' });
+      expect(h.updateBooknotes).toHaveBeenCalledTimes(1);
+      expect(h.saveConfig).toHaveBeenCalledTimes(1);
+      expect(setSelection).toHaveBeenCalledTimes(1);
+      expect(setSelection).toHaveBeenCalledWith(
+        expect.objectContaining({ cfi: 'committed-cfi', text: 'committed text' }),
+      );
+      unmount();
+      expect(overlays).toEqual(new Set(['committed-cfi', `${NOTE_PREFIX}committed-cfi`]));
 
-    // Deleting the saved record must also remove everything painted for it.
-    // A late preview used to leave its stale CFI outside this cleanup (#6141).
-    removeBookNoteOverlays(h.view as unknown as FoliateView, h.annotations[0]!);
-    expect(overlays.size).toBe(0);
-  });
+      // Deleting the saved record must also remove everything painted for it.
+      // A late preview used to leave its stale CFI outside this cleanup (#6141).
+      removeBookNoteOverlays(h.view as unknown as FoliateView, h.annotations[0]!);
+      expect(overlays.size).toBe(0);
+    },
+  );
 
   test('restores the saved highlight when the range editor closes during a drag', async () => {
     const noted = { ...annotation, note: 'my note' } as BookNote;

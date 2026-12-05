@@ -43,14 +43,13 @@ describe('Grimmory proxy boundaries', () => {
     expect(isValidGrimmoryRequest(method, path)).toBe(false);
   });
 
-  it.each([
-    'http://192.168.1.10:6060',
-    'http://localhost:6060',
-    'file:///etc/passwd',
-  ])('refuses %s', async (serverUrl) => {
-    const res = await call(serverUrl);
-    expect(res.status).toHaveBeenCalledWith(400);
-  });
+  it.each(['http://192.168.1.10:6060', 'http://localhost:6060', 'file:///etc/passwd'])(
+    'refuses %s',
+    async (serverUrl) => {
+      const res = await call(serverUrl);
+      expect(res.status).toHaveBeenCalledWith(400);
+    },
+  );
 
   it.each([
     'https://books.example.com/api/v1/books/2#',

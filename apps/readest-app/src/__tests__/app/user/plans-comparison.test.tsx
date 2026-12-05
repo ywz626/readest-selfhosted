@@ -157,31 +157,34 @@ describe('PlansComparison', () => {
     it.each([
       ['for sale', [STORAGE, CUSTOMIZATION], false],
       ['coming soon', [STORAGE], false],
-    ] as const)('follows Full Customization (%s) in the Lifetime card and opens the gift view', (_state, products, customizationPurchased) => {
-      const onGiftCard = vi.fn();
-      const onSubscribe = vi.fn();
-      render(
-        <PlansComparison
-          availablePlans={[...WITH_YEARLY, ...products]}
-          userPlan='free'
-          customizationPurchased={customizationPurchased}
-          onSubscribe={onSubscribe}
-          onGiftCard={onGiftCard}
-        />,
-      );
+    ] as const)(
+      'follows Full Customization (%s) in the Lifetime card and opens the gift view',
+      (_state, products, customizationPurchased) => {
+        const onGiftCard = vi.fn();
+        const onSubscribe = vi.fn();
+        render(
+          <PlansComparison
+            availablePlans={[...WITH_YEARLY, ...products]}
+            userPlan='free'
+            customizationPurchased={customizationPurchased}
+            onSubscribe={onSubscribe}
+            onGiftCard={onGiftCard}
+          />,
+        );
 
-      const card = within(planCard('Lifetime Plan'));
-      const customization = card.getByText(/^Full Customization/);
-      const giftCard = card.getByRole('button', { name: 'Gift Card' });
-      expect(
-        customization.compareDocumentPosition(giftCard) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-      expect(card.getAllByRole('button').at(-1)).toBe(giftCard);
+        const card = within(planCard('Lifetime Plan'));
+        const customization = card.getByText(/^Full Customization/);
+        const giftCard = card.getByRole('button', { name: 'Gift Card' });
+        expect(
+          customization.compareDocumentPosition(giftCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(card.getAllByRole('button').at(-1)).toBe(giftCard);
 
-      fireEvent.click(giftCard);
-      expect(onGiftCard).toHaveBeenCalledTimes(1);
-      expect(onSubscribe).not.toHaveBeenCalled();
-    });
+        fireEvent.click(giftCard);
+        expect(onGiftCard).toHaveBeenCalledTimes(1);
+        expect(onSubscribe).not.toHaveBeenCalled();
+      },
+    );
 
     const usd = (cents: number) =>
       new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'usd' }).format(
@@ -216,17 +219,20 @@ describe('PlansComparison', () => {
     it.each([
       ['unlocked', [STORAGE, CUSTOMIZATION], true, 'Full Customization (Unlocked)'],
       ['coming soon', [STORAGE], false, 'Full Customization (Coming Soon)'],
-    ] as const)('a Full Customization tile you cannot tap (%s) is quieter than the ones you can', (_state, products, customizationPurchased, label) => {
-      lifetime({ availablePlans: [...WITH_YEARLY, ...products], customizationPurchased });
+    ] as const)(
+      'a Full Customization tile you cannot tap (%s) is quieter than the ones you can',
+      (_state, products, customizationPurchased, label) => {
+        lifetime({ availablePlans: [...WITH_YEARLY, ...products], customizationPurchased });
 
-      const card = within(planCard('Lifetime Plan'));
-      const status = card.getByText(label).parentElement!;
-      const buyable = card.getByText('1 GB Storage').closest('button')!;
-      // The tiles you can tap carry the tier's fill; this one carries none.
-      expect(buyable.className).toMatch(/bg-emerald-/);
-      expect(status.className).not.toMatch(/bg-emerald-/);
-      expect(status.className).toContain('text-base-content/60');
-    });
+        const card = within(planCard('Lifetime Plan'));
+        const status = card.getByText(label).parentElement!;
+        const buyable = card.getByText('1 GB Storage').closest('button')!;
+        // The tiles you can tap carry the tier's fill; this one carries none.
+        expect(buyable.className).toMatch(/bg-emerald-/);
+        expect(status.className).not.toMatch(/bg-emerald-/);
+        expect(status.className).toContain('text-base-content/60');
+      },
+    );
 
     // Owner: "Gift Card also has a price on it (starts from $49.99)".
     it('starts from the lowest gift price', () => {
@@ -262,12 +268,15 @@ describe('PlansComparison', () => {
     it.each([
       ['unlocked', [STORAGE, CUSTOMIZATION], true, 'Full Customization (Unlocked)'],
       ['coming soon', [STORAGE], false, 'Full Customization (Coming Soon)'],
-    ] as const)('sets Full Customization (%s) in the type of the other products', (_state, products, customizationPurchased, label) => {
-      lifetime({ availablePlans: [...WITH_YEARLY, ...products], customizationPurchased });
+    ] as const)(
+      'sets Full Customization (%s) in the type of the other products',
+      (_state, products, customizationPurchased, label) => {
+        lifetime({ availablePlans: [...WITH_YEARLY, ...products], customizationPurchased });
 
-      const card = within(planCard('Lifetime Plan'));
-      expect(card.getByText(label).className).toBe(card.getByText('1 GB Storage').className);
-    });
+        const card = within(planCard('Lifetime Plan'));
+        expect(card.getByText(label).className).toBe(card.getByText('1 GB Storage').className);
+      },
+    );
 
     // The Gift Card view also lists the cards you bought, so it must stay
     // reachable while the one-time products are missing.

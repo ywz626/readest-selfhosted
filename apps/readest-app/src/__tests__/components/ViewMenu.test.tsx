@@ -334,17 +334,17 @@ describe('ViewMenu layout', () => {
     expect(screen.getByText('Speed Reading Mode')).toBeTruthy();
   });
 
-  it.each([
-    'Vertical Scrolling',
-    'Horizontal Scrolling',
-  ])('disables Separate Cover Page in %s mode (#7129)', (layout) => {
-    render(<ViewMenu bookKey='book-1' />);
+  it.each(['Vertical Scrolling', 'Horizontal Scrolling'])(
+    'disables Separate Cover Page in %s mode (#7129)',
+    (layout) => {
+      render(<ViewMenu bookKey='book-1' />);
 
-    fireEvent.click(screen.getByTitle(layout));
+      fireEvent.click(screen.getByTitle(layout));
 
-    const separateCoverButton = screen.getByText('Separate Cover Page').closest('button');
-    expect(separateCoverButton?.disabled).toBe(true);
-  });
+      const separateCoverButton = screen.getByText('Separate Cover Page').closest('button');
+      expect(separateCoverButton?.disabled).toBe(true);
+    },
+  );
 
   it('groups the image colour toggles after Auto Scroll and Webtoon Mode on its own above sync', () => {
     render(<ViewMenu bookKey='book-1' />);

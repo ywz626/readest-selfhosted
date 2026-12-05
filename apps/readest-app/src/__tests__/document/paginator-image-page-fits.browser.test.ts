@@ -310,16 +310,19 @@ describe('a section holding only an image fits one page (readest#6676)', () => {
     ['an inline height', 'height: 300px', '', false],
     ['a height attribute', '', 'height="300"', false],
     ['a stylesheet height', '', 'class="sprite"', false],
-  ])('preserves the dimensions of an intentional crop made with %s', async (_, style, attrs, shifted) => {
-    const sprite = `<style>.sprite { height: 300px; }</style><figure style="position: relative; margin: 0; height: 30px; overflow: hidden"><img alt="" style="display: block; ${style}" ${attrs} src="${SPRITE}"/></figure>`;
-    const { doc } = await open(`${sprite}${TEXT}`, '');
-    const figure = doc.querySelector('figure')!.getBoundingClientRect();
-    const image = doc.querySelector('figure img')!.getBoundingClientRect();
-    expect(image.width).toBe(200);
-    expect(image.height).toBe(300);
-    expect(image.top).toBe(figure.top - (shifted ? 90 : 0));
-    expect(image.bottom).toBeGreaterThan(figure.bottom);
-  });
+  ])(
+    'preserves the dimensions of an intentional crop made with %s',
+    async (_, style, attrs, shifted) => {
+      const sprite = `<style>.sprite { height: 300px; }</style><figure style="position: relative; margin: 0; height: 30px; overflow: hidden"><img alt="" style="display: block; ${style}" ${attrs} src="${SPRITE}"/></figure>`;
+      const { doc } = await open(`${sprite}${TEXT}`, '');
+      const figure = doc.querySelector('figure')!.getBoundingClientRect();
+      const image = doc.querySelector('figure img')!.getBoundingClientRect();
+      expect(image.width).toBe(200);
+      expect(image.height).toBe(300);
+      expect(image.top).toBe(figure.top - (shifted ? 90 : 0));
+      expect(image.bottom).toBeGreaterThan(figure.bottom);
+    },
+  );
 
   it('leaves a page-tall crop shifted with a transform at the page height', async () => {
     const tall = `data:image/svg+xml,${encodeURIComponent(

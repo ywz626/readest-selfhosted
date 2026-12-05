@@ -228,28 +228,30 @@ describe('footnote popup background texture (#6841)', () => {
     expect(doc.defaultView!.getComputedStyle(doc.body).backgroundColor).toBe('rgb(12, 34, 56)');
   });
 
-  test.each([
-    false,
-    true,
-  ])('keeps authored body colors readable with Override Book Color %s', (overrideColor) => {
-    document.documentElement.dataset['theme'] = 'default-light';
-    h.viewSettings.isEink = true;
-    h.viewSettings.backgroundTextureId = 'paper';
-    h.viewSettings.overrideColor = overrideColor;
-    mountTexture();
-    const doc = openFootnote('ltr', undefined, 'body { background: black; color: white; }');
-    // Foliate extracts the body background into its own view surface. Leaving
-    // no-background enabled discards that fill while retaining authored text.
-    expect(doc.defaultView!.frameElement?.parentElement?.hasAttribute('no-background')).toBe(false);
-    const body = doc.defaultView!.getComputedStyle(doc.body);
-    expect(body.backgroundColor).toBe(overrideColor ? 'rgba(0, 0, 0, 0)' : 'rgb(0, 0, 0)');
-    expect(body.color).toBe(
-      overrideColor
-        ? doc.defaultView!.getComputedStyle(doc.documentElement).color
-        : 'rgb(255, 255, 255)',
-    );
-    expect(doc.defaultView!.getComputedStyle(doc.getElementById('left')!).color).toBe(body.color);
-  });
+  test.each([false, true])(
+    'keeps authored body colors readable with Override Book Color %s',
+    (overrideColor) => {
+      document.documentElement.dataset['theme'] = 'default-light';
+      h.viewSettings.isEink = true;
+      h.viewSettings.backgroundTextureId = 'paper';
+      h.viewSettings.overrideColor = overrideColor;
+      mountTexture();
+      const doc = openFootnote('ltr', undefined, 'body { background: black; color: white; }');
+      // Foliate extracts the body background into its own view surface. Leaving
+      // no-background enabled discards that fill while retaining authored text.
+      expect(doc.defaultView!.frameElement?.parentElement?.hasAttribute('no-background')).toBe(
+        false,
+      );
+      const body = doc.defaultView!.getComputedStyle(doc.body);
+      expect(body.backgroundColor).toBe(overrideColor ? 'rgba(0, 0, 0, 0)' : 'rgb(0, 0, 0)');
+      expect(body.color).toBe(
+        overrideColor
+          ? doc.defaultView!.getComputedStyle(doc.documentElement).color
+          : 'rgb(255, 255, 255)',
+      );
+      expect(doc.defaultView!.getComputedStyle(doc.getElementById('left')!).color).toBe(body.color);
+    },
+  );
 
   test('retains the e-ink fill without a texture and in the main reader', () => {
     h.viewSettings.isEink = true;

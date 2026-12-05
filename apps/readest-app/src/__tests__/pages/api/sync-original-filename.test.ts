@@ -51,33 +51,34 @@ beforeEach(() => {
 });
 
 describe('original filename cloud merge', () => {
-  it.each([
-    1, 2, 3,
-  ])('fills a missing filename independently of the row clock (%s)', async (updatedAt) => {
-    const response = await push({ originalFilename: 'Original.epub', updatedAt });
+  it.each([1, 2, 3])(
+    'fills a missing filename independently of the row clock (%s)',
+    async (updatedAt) => {
+      const response = await push({ originalFilename: 'Original.epub', updatedAt });
 
-    expect(response.status).toBe(200);
-    expect(db.writes).toHaveLength(1);
-    expect(db.book?.original_filename).toBe('Original.epub');
-    expect(db.book?.updated_at).toBe(new Date(Math.max(2, updatedAt)).toISOString());
-    expect((await response.json()).books[0].original_filename).toBe('Original.epub');
+      expect(response.status).toBe(200);
+      expect(db.writes).toHaveLength(1);
+      expect(db.book?.original_filename).toBe('Original.epub');
+      expect(db.book?.updated_at).toBe(new Date(Math.max(2, updatedAt)).toISOString());
+      expect((await response.json()).books[0].original_filename).toBe('Original.epub');
 
-    await push({ originalFilename: 'Original.epub', updatedAt });
-    expect(db.writes).toHaveLength(1);
-  });
+      await push({ originalFilename: 'Original.epub', updatedAt });
+      expect(db.writes).toHaveLength(1);
+    },
+  );
 
-  it.each([
-    undefined,
-    'Peer copy.epub',
-  ])('preserves the known server filename when a newer client sends %s', async (originalFilename) => {
-    db.book!.original_filename = 'Original.epub';
-    const response = await push({ originalFilename, updatedAt: 3 });
+  it.each([undefined, 'Peer copy.epub'])(
+    'preserves the known server filename when a newer client sends %s',
+    async (originalFilename) => {
+      db.book!.original_filename = 'Original.epub';
+      const response = await push({ originalFilename, updatedAt: 3 });
 
-    expect(response.status).toBe(200);
-    expect(db.writes).toHaveLength(1);
-    expect(db.book?.original_filename).toBe('Original.epub');
-    expect(db.book?.updated_at).toBe(new Date(3).toISOString());
-  });
+      expect(response.status).toBe(200);
+      expect(db.writes).toHaveLength(1);
+      expect(db.book?.original_filename).toBe('Original.epub');
+      expect(db.book?.updated_at).toBe(new Date(3).toISOString());
+    },
+  );
 
   it('does not rewrite a legacy row when neither peer knows the filename', async () => {
     const response = await push({});

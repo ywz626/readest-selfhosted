@@ -69,24 +69,24 @@ const makeBook = (overrides?: Partial<Book>): Book =>
   }) as Book;
 
 describe('BookCover', () => {
-  it.each([
-    'crop',
-    'fit',
-  ] as const)('renders a colored Classic cover without artwork (%s)', (coverFit) => {
-    const { container } = render(
-      <BookCover
-        book={makeBook({ hash: '6e16b9ea78d31201', format: 'TXT', coverImageUrl: null })}
-        coverFit={coverFit}
-      />,
-    );
-    const cover = container.querySelector<HTMLElement>('.fallback-cover')!;
+  it.each(['crop', 'fit'] as const)(
+    'renders a colored Classic cover without artwork (%s)',
+    (coverFit) => {
+      const { container } = render(
+        <BookCover
+          book={makeBook({ hash: '6e16b9ea78d31201', format: 'TXT', coverImageUrl: null })}
+          coverFit={coverFit}
+        />,
+      );
+      const cover = container.querySelector<HTMLElement>('.fallback-cover')!;
 
-    expect(cover.textContent).toContain('TXT');
-    expect(cover.textContent).toContain('Test Book');
-    expect(cover.textContent).toContain('Test Author');
-    expect(cover.style.backgroundColor).toBe('rgb(161, 85, 67)');
-    expect(container.querySelector('img')).toBeNull();
-  });
+      expect(cover.textContent).toContain('TXT');
+      expect(cover.textContent).toContain('Test Book');
+      expect(cover.textContent).toContain('Test Author');
+      expect(cover.style.backgroundColor).toBe('rgb(161, 85, 67)');
+      expect(container.querySelector('img')).toBeNull();
+    },
+  );
 
   it('keeps the book color across edits, layout changes and remounts', () => {
     const book = makeBook({ coverImageUrl: null });
@@ -136,14 +136,13 @@ describe('BookCover', () => {
     expect(container.querySelector('.fallback-cover')?.textContent).toContain('Metadata result');
   });
 
-  it.each([
-    'ABS',
-    'OPDSAUDIO',
-    'BOOKORBIT',
-  ] as const)('does not label a streaming source code as a file format (%s)', (format) => {
-    const { container } = render(<BookCover book={makeBook({ format, coverImageUrl: null })} />);
-    expect(container.querySelector('.fallback-cover')?.textContent).not.toContain(format);
-  });
+  it.each(['ABS', 'OPDSAUDIO', 'BOOKORBIT'] as const)(
+    'does not label a streaming source code as a file format (%s)',
+    (format) => {
+      const { container } = render(<BookCover book={makeBook({ format, coverImageUrl: null })} />);
+      expect(container.querySelector('.fallback-cover')?.textContent).not.toContain(format);
+    },
+  );
 
   it('passes loading="lazy" to crop-mode Image', () => {
     const { container } = render(<BookCover book={makeBook()} coverFit='crop' />);

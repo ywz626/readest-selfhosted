@@ -84,13 +84,14 @@ describe('getDuoColumnLayout', () => {
   const columns = (width: number, layout: { maxColumnCount: number; maxInlineSize: number }) =>
     Math.min(layout.maxColumnCount, Math.ceil(width / layout.maxInlineSize));
 
-  it.each([
-    300, 400, 720, 900, 2000,
-  ])('gives exactly two columns that fill the page for a %ipx max column width', (maxInlineSize) => {
-    const layout = getDuoColumnLayout(true, 891, maxInlineSize);
-    expect(columns(891, layout)).toBe(2);
-    expect(layout.maxInlineSize).toBeGreaterThanOrEqual(891 / 2);
-  });
+  it.each([300, 400, 720, 900, 2000])(
+    'gives exactly two columns that fill the page for a %ipx max column width',
+    (maxInlineSize) => {
+      const layout = getDuoColumnLayout(true, 891, maxInlineSize);
+      expect(columns(891, layout)).toBe(2);
+      expect(layout.maxInlineSize).toBeGreaterThanOrEqual(891 / 2);
+    },
+  );
 
   it('gives one column at the reader’s own width without book mode', () => {
     expect(getDuoColumnLayout(false, 891, 720)).toEqual({ maxColumnCount: 1, maxInlineSize: 720 });

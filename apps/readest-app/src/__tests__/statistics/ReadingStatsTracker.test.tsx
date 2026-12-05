@@ -143,23 +143,26 @@ describe('ReadingStatsTracker while TTS plays', () => {
     // A desktop two-page spread read at 250 words/min outlasts the idle timeout,
     // which has already saved that page: the next page carries it.
     [750, 180_000],
-  ])('saves the %i words passed during a forward turn after %i ms with a page event', async (words, ms) => {
-    const openPage = pageOf(words);
-    const startTimeMs = Date.now();
-    openPage(0);
-    const { rerender, unmount } = mount();
-    await settle(ms);
-    openPage(1);
-    rerender(<ReadingStatsTracker bookKey={BOOK_KEY} />);
-    await settle(5_000);
-    unmount();
-    await settle();
+  ])(
+    'saves the %i words passed during a forward turn after %i ms with a page event',
+    async (words, ms) => {
+      const openPage = pageOf(words);
+      const startTimeMs = Date.now();
+      openPage(0);
+      const { rerender, unmount } = mount();
+      await settle(ms);
+      openPage(1);
+      rerender(<ReadingStatsTracker bookKey={BOOK_KEY} />);
+      await settle(5_000);
+      unmount();
+      await settle();
 
-    const saved = mocks.db.recordEvents.mock.calls.flatMap(([, events]) => events);
-    expect(saved.filter((e) => e.speed).map((e) => e.speed)).toEqual([
-      [{ lang: 'en', unit: 'words', count: words, durationMs: ms, startTimeMs }],
-    ]);
-  });
+      const saved = mocks.db.recordEvents.mock.calls.flatMap(([, events]) => events);
+      expect(saved.filter((e) => e.speed).map((e) => e.speed)).toEqual([
+        [{ lang: 'en', unit: 'words', count: words, durationMs: ms, startTimeMs }],
+      ]);
+    },
+  );
 
   it('keeps each sample a page carries, with its own start', async () => {
     // An idle pause saved page 1 before midnight, so page 2 carries page 1's

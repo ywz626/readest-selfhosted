@@ -85,44 +85,47 @@ describe('dialogue weight', () => {
     expect(DEFAULT_BOOK_STYLE).toHaveProperty('dialogueHighlightWeight', 'normal');
   });
 
-  it.each([
-    'slightly-heavier',
-    'bold',
-  ] as const)('marks dialogue with only %s enabled', (weight) => {
-    const doc = makeDoc('<p>She said “Hello.” Then left.</p><p>— Goodbye.</p>');
-    const settings = makeViewSettings({
-      dialogueHighlightWeight: weight,
-    });
-    manageDialogueHighlight(doc, settings);
-    expect(doc.querySelector(`.${DIALOGUE_SPAN_CLASS}`)?.textContent).toBe('“Hello.”');
-    expect(doc.querySelector(`.${DIALOGUE_BLOCK_CLASS}`)?.textContent).toBe('— Goodbye.');
-    manageDialogueHighlight(doc, makeViewSettings());
-    expect(doc.querySelector(`.${DIALOGUE_SPAN_CLASS}, .${DIALOGUE_BLOCK_CLASS}`)).toBeNull();
-    expect(doc.body.textContent).toBe('She said “Hello.” Then left.— Goodbye.');
-  });
+  it.each(['slightly-heavier', 'bold'] as const)(
+    'marks dialogue with only %s enabled',
+    (weight) => {
+      const doc = makeDoc('<p>She said “Hello.” Then left.</p><p>— Goodbye.</p>');
+      const settings = makeViewSettings({
+        dialogueHighlightWeight: weight,
+      });
+      manageDialogueHighlight(doc, settings);
+      expect(doc.querySelector(`.${DIALOGUE_SPAN_CLASS}`)?.textContent).toBe('“Hello.”');
+      expect(doc.querySelector(`.${DIALOGUE_BLOCK_CLASS}`)?.textContent).toBe('— Goodbye.');
+      manageDialogueHighlight(doc, makeViewSettings());
+      expect(doc.querySelector(`.${DIALOGUE_SPAN_CLASS}, .${DIALOGUE_BLOCK_CLASS}`)).toBeNull();
+      expect(doc.body.textContent).toBe('She said “Hello.” Then left.— Goodbye.');
+    },
+  );
 
   it.each([
     ['slightly-heavier', '-webkit-text-stroke: 0.2px currentColor !important'],
     ['bold', 'font-weight: bold !important'],
-  ] as const)('styles quotes, dash dialogue and italic text with %s alone', (weight, declaration) => {
-    const css = getStyles(
-      makeViewSettings({
-        dialogueHighlightWeight: weight,
-        dialogueHighlightItalic: true,
-      }),
-      themeCode,
-    );
-    const rules =
-      css.match(/^ {2}(?:\.readest-dialogue(?:-block)?|:is\(i, em\))\s*\{[^}]*\}/gm) ?? [];
-    expect(rules).toHaveLength(3);
-    for (const rule of rules) {
-      expect(rule).toContain(declaration);
-      expect(rule).not.toContain('background-color');
-      expect(rule).not.toMatch(/\n\s+color:/);
-      if (weight === 'slightly-heavier') expect(rule).not.toContain('font-weight');
-      else expect(rule).not.toContain('-webkit-text-stroke');
-    }
-  });
+  ] as const)(
+    'styles quotes, dash dialogue and italic text with %s alone',
+    (weight, declaration) => {
+      const css = getStyles(
+        makeViewSettings({
+          dialogueHighlightWeight: weight,
+          dialogueHighlightItalic: true,
+        }),
+        themeCode,
+      );
+      const rules =
+        css.match(/^ {2}(?:\.readest-dialogue(?:-block)?|:is\(i, em\))\s*\{[^}]*\}/gm) ?? [];
+      expect(rules).toHaveLength(3);
+      for (const rule of rules) {
+        expect(rule).toContain(declaration);
+        expect(rule).not.toContain('background-color');
+        expect(rule).not.toMatch(/\n\s+color:/);
+        if (weight === 'slightly-heavier') expect(rule).not.toContain('font-weight');
+        else expect(rule).not.toContain('-webkit-text-stroke');
+      }
+    },
+  );
 
   it('bolds explicitly regular text inside dash-led dialogue', () => {
     const settings = makeViewSettings({ dialogueHighlightWeight: 'bold' });
@@ -547,15 +550,16 @@ describe('manageDialogueHighlight', () => {
     expect(spans).toEqual(quotes);
   });
 
-  it.each([
-    301, 304, 600, 2048,
-  ])('wraps punctuated single-quoted dialogue of %i characters', (length) => {
-    const quote = `‘${'x'.repeat(length - 3)}.’`;
-    const doc = makeDoc(`<p>Narration. ${quote} Narration.</p>`);
-    manageDialogueHighlight(doc, makeViewSettings({ dialogueHighlight: true }));
-    const spans = [...doc.querySelectorAll(`.${DIALOGUE_SPAN_CLASS}`)].map((s) => s.textContent);
-    expect(spans).toEqual([quote]);
-  });
+  it.each([301, 304, 600, 2048])(
+    'wraps punctuated single-quoted dialogue of %i characters',
+    (length) => {
+      const quote = `‘${'x'.repeat(length - 3)}.’`;
+      const doc = makeDoc(`<p>Narration. ${quote} Narration.</p>`);
+      manageDialogueHighlight(doc, makeViewSettings({ dialogueHighlight: true }));
+      const spans = [...doc.querySelectorAll(`.${DIALOGUE_SPAN_CLASS}`)].map((s) => s.textContent);
+      expect(spans).toEqual([quote]);
+    },
+  );
 
   it('keeps apostrophes and inline markup in long single-quoted dialogue', () => {
     const first = `‘We’re goin’ home with the lads’ boots. ${'Keep walking. '.repeat(30)}`;
@@ -616,15 +620,15 @@ describe('manageDialogueHighlight', () => {
     expect(spans).toEqual([first, second, last]);
   });
 
-  it.each([
-    '<style>p { color: black }</style>',
-    '<script>const example = 1;</script>',
-  ])('ignores non-rendered text between continued paragraphs: %s', (between) => {
-    const doc = makeDoc(`<p>“First.</p>${between}<p>“Second.”</p>`);
-    manageDialogueHighlight(doc, makeViewSettings({ dialogueHighlight: true }));
-    const spans = [...doc.querySelectorAll(`.${DIALOGUE_SPAN_CLASS}`)].map((s) => s.textContent);
-    expect(spans).toEqual(['“First.', '“Second.”']);
-  });
+  it.each(['<style>p { color: black }</style>', '<script>const example = 1;</script>'])(
+    'ignores non-rendered text between continued paragraphs: %s',
+    (between) => {
+      const doc = makeDoc(`<p>“First.</p>${between}<p>“Second.”</p>`);
+      manageDialogueHighlight(doc, makeViewSettings({ dialogueHighlight: true }));
+      const spans = [...doc.querySelectorAll(`.${DIALOGUE_SPAN_CLASS}`)].map((s) => s.textContent);
+      expect(spans).toEqual(['“First.', '“Second.”']);
+    },
+  );
 
   it('keeps inline markup and apostrophes in continued single-quoted dialogue', () => {
     const doc = makeDoc(

@@ -25,29 +25,29 @@ describe('view settings defaults', () => {
     expect(settings.spreadMode).toBe(spread);
   });
 
-  it.each([
-    'PDF',
-    'CBZ',
-  ] as const)('inherits the chosen spread for a new %s and keeps book overrides', async (format) => {
-    const fs = {
-      exists: async () => true,
-      readFile: async () => JSON.stringify({ viewSettings: { spreadMode: 'none' } }),
-    } as unknown as FileSystem;
-    const book = { hash: 'test', format } as Book;
-    const globalViewSettings = getDefaultViewSettings({
-      fs,
-      isMobile: false,
-      isDesktopApp: true,
-      isEink: false,
-      isAppDataSandbox: false,
-    });
-    const settings = { globalViewSettings } as SystemSettings;
-    expect((await loadBookConfig(fs, book, settings)).viewSettings?.spreadMode).toBe('none');
-    fs.exists = async () => false;
-    expect((await loadBookConfig(fs, book, settings)).viewSettings?.spreadMode).toBe('auto');
-    settings.globalViewSettings.spreadMode = 'none';
-    expect((await loadBookConfig(fs, book, settings)).viewSettings?.spreadMode).toBe('none');
-  });
+  it.each(['PDF', 'CBZ'] as const)(
+    'inherits the chosen spread for a new %s and keeps book overrides',
+    async (format) => {
+      const fs = {
+        exists: async () => true,
+        readFile: async () => JSON.stringify({ viewSettings: { spreadMode: 'none' } }),
+      } as unknown as FileSystem;
+      const book = { hash: 'test', format } as Book;
+      const globalViewSettings = getDefaultViewSettings({
+        fs,
+        isMobile: false,
+        isDesktopApp: true,
+        isEink: false,
+        isAppDataSandbox: false,
+      });
+      const settings = { globalViewSettings } as SystemSettings;
+      expect((await loadBookConfig(fs, book, settings)).viewSettings?.spreadMode).toBe('none');
+      fs.exists = async () => false;
+      expect((await loadBookConfig(fs, book, settings)).viewSettings?.spreadMode).toBe('auto');
+      settings.globalViewSettings.spreadMode = 'none';
+      expect((await loadBookConfig(fs, book, settings)).viewSettings?.spreadMode).toBe('none');
+    },
+  );
 
   it('defaults scrolledDirection to vertical (readest#4995)', () => {
     expect(DEFAULT_BOOK_LAYOUT.scrolledDirection).toBe('vertical');

@@ -332,29 +332,28 @@ describe('web bookshelf touch context menu', () => {
     appService.isAndroidApp = true;
   });
 
-  it.each([
-    'before the timer',
-    'after the timer',
-    'after release',
-  ])('selects once when the touch context menu arrives %s', (when) => {
-    const onToggle = vi.fn();
-    render(<Harness onToggle={onToggle} />);
-    const item = getItem();
+  it.each(['before the timer', 'after the timer', 'after release'])(
+    'selects once when the touch context menu arrives %s',
+    (when) => {
+      const onToggle = vi.fn();
+      render(<Harness onToggle={onToggle} />);
+      const item = getItem();
 
-    fireEvent.pointerDown(item, touch);
-    act(() => void vi.advanceTimersByTime(300));
-    if (when === 'before the timer') expect(touchContextMenu(item)).toBe(false);
-    expect(onToggle).not.toHaveBeenCalled();
-    act(() => void vi.advanceTimersByTime(200));
-    expect(onToggle).toHaveBeenCalledExactlyOnceWith('hash-1');
-    if (when === 'after the timer') expect(touchContextMenu(item)).toBe(false);
-    fireEvent.pointerUp(item, touch);
-    if (when === 'after release') expect(touchContextMenu(item)).toBe(false);
-    fireEvent.click(item, { detail: 1 });
-    act(() => void vi.advanceTimersByTime(500));
+      fireEvent.pointerDown(item, touch);
+      act(() => void vi.advanceTimersByTime(300));
+      if (when === 'before the timer') expect(touchContextMenu(item)).toBe(false);
+      expect(onToggle).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(200));
+      expect(onToggle).toHaveBeenCalledExactlyOnceWith('hash-1');
+      if (when === 'after the timer') expect(touchContextMenu(item)).toBe(false);
+      fireEvent.pointerUp(item, touch);
+      if (when === 'after release') expect(touchContextMenu(item)).toBe(false);
+      fireEvent.click(item, { detail: 1 });
+      act(() => void vi.advanceTimersByTime(500));
 
-    expect(onToggle).toHaveBeenCalledExactlyOnceWith('hash-1');
-  });
+      expect(onToggle).toHaveBeenCalledExactlyOnceWith('hash-1');
+    },
+  );
 
   it('keeps the existing context-menu behavior for a MouseEvent without pointerType', () => {
     const onToggle = vi.fn();

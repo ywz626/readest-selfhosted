@@ -96,22 +96,20 @@ describe('Paginator page turn', () => {
     expect(relocates.map((d) => d.reason)).toEqual(['page', 'page']);
   });
 
-  it.each(cases)('still relocates on a scroll the paginator did not make ($name)', async ({
-    dir,
-    writingMode,
-    step,
-    columns,
-  }) => {
-    await open(makeBook(dir, writingMode), columns);
-    await paginator.next();
-    await wait(600);
-    const container = paginator.shadowRoot!.getElementById('container')!;
-    const turned = relocates[0]!.fraction;
-    container[paginator.scrollProp] += step * paginator.size;
-    await wait(600);
-    expect(relocates.map((d) => d.reason)).toEqual(['page', 'container-scroll']);
-    expect(relocates[1]!.fraction).toBeGreaterThan(turned);
-  });
+  it.each(cases)(
+    'still relocates on a scroll the paginator did not make ($name)',
+    async ({ dir, writingMode, step, columns }) => {
+      await open(makeBook(dir, writingMode), columns);
+      await paginator.next();
+      await wait(600);
+      const container = paginator.shadowRoot!.getElementById('container')!;
+      const turned = relocates[0]!.fraction;
+      container[paginator.scrollProp] += step * paginator.size;
+      await wait(600);
+      expect(relocates.map((d) => d.reason)).toEqual(['page', 'container-scroll']);
+      expect(relocates[1]!.fraction).toBeGreaterThan(turned);
+    },
+  );
 
   it.each([
     { grown: 'the turned section', index: 1 },

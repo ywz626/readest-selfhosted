@@ -399,26 +399,26 @@ describe('CapturedPageTurn (browser)', () => {
     await vi.waitFor(() => expect(gl.isContextLost()).toBe(true));
   });
 
-  it.each([
-    'push',
-    'slide',
-  ] as const)('coalesces %s touch bursts once per display frame', async (style) => {
-    expect(await controller.beginDrag(true, false, style)).toBe(true);
-    const render = vi.spyOn(
-      style === 'push' ? PagePushRenderer.prototype : PageSlideRenderer.prototype,
-      'render',
-    );
-    try {
-      for (let i = 1; i <= 10; i++) controller.moveDrag(i / 20, 0.5);
-      expect(render).not.toHaveBeenCalled();
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      expect(render).toHaveBeenCalledOnce();
-      expect(render).toHaveBeenLastCalledWith(0.5, { x: 1, y: 0.5 }, false);
-      await controller.endDrag(true);
-    } finally {
-      render.mockRestore();
-    }
-  });
+  it.each(['push', 'slide'] as const)(
+    'coalesces %s touch bursts once per display frame',
+    async (style) => {
+      expect(await controller.beginDrag(true, false, style)).toBe(true);
+      const render = vi.spyOn(
+        style === 'push' ? PagePushRenderer.prototype : PageSlideRenderer.prototype,
+        'render',
+      );
+      try {
+        for (let i = 1; i <= 10; i++) controller.moveDrag(i / 20, 0.5);
+        expect(render).not.toHaveBeenCalled();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        expect(render).toHaveBeenCalledOnce();
+        expect(render).toHaveBeenLastCalledWith(0.5, { x: 1, y: 0.5 }, false);
+        await controller.endDrag(true);
+      } finally {
+        render.mockRestore();
+      }
+    },
+  );
 
   it('coalesces Curl touch bursts into one display frame using the latest position', async () => {
     expect(await controller.beginDrag(true, false, 'curl')).toBe(true);

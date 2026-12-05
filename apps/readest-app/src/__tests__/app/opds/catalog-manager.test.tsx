@@ -92,40 +92,40 @@ afterEach(() => {
 });
 
 describe('CatalogManager self-hosted LAN catalogs (#7105)', () => {
-  test.each([
-    true,
-    false,
-  ])('submits LAN catalogs only on self-hosted web instances (%s)', async (selfHosted) => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.mocked(isSelfHosted).mockReturnValue(selfHosted);
-    vi.mocked(isWebAppPlatform).mockReturnValue(true);
-    vi.mocked(validateOPDSURL).mockResolvedValue({
-      isValid: false,
-      error: 'Server refused catalog',
-    });
-    seed([]);
-    render(<CatalogManager />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add Catalog' }));
-    fireEvent.change(screen.getByPlaceholderText('My Calibre Library'), {
-      target: { value: 'LAN Library' },
-    });
-    fireEvent.change(screen.getByPlaceholderText('https://example.com/opds'), {
-      target: { value: 'http://calibre.lan/opds' },
-    });
-    fireEvent.submit(screen.getByPlaceholderText('https://example.com/opds').closest('form')!);
+  test.each([true, false])(
+    'submits LAN catalogs only on self-hosted web instances (%s)',
+    async (selfHosted) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.mocked(isSelfHosted).mockReturnValue(selfHosted);
+      vi.mocked(isWebAppPlatform).mockReturnValue(true);
+      vi.mocked(validateOPDSURL).mockResolvedValue({
+        isValid: false,
+        error: 'Server refused catalog',
+      });
+      seed([]);
+      render(<CatalogManager />);
+      fireEvent.click(screen.getByRole('button', { name: 'Add Catalog' }));
+      fireEvent.change(screen.getByPlaceholderText('My Calibre Library'), {
+        target: { value: 'LAN Library' },
+      });
+      fireEvent.change(screen.getByPlaceholderText('https://example.com/opds'), {
+        target: { value: 'http://calibre.lan/opds' },
+      });
+      fireEvent.submit(screen.getByPlaceholderText('https://example.com/opds').closest('form')!);
 
-    if (selfHosted) {
-      await waitFor(() => expect(validateOPDSURL).toHaveBeenCalled());
-      expect(
-        screen.queryByText('Adding LAN addresses is not supported in the web app version.'),
-      ).toBeNull();
-    } else {
-      expect(
-        await screen.findByText('Adding LAN addresses is not supported in the web app version.'),
-      ).toBeTruthy();
-      expect(validateOPDSURL).not.toHaveBeenCalled();
-    }
-  });
+      if (selfHosted) {
+        await waitFor(() => expect(validateOPDSURL).toHaveBeenCalled());
+        expect(
+          screen.queryByText('Adding LAN addresses is not supported in the web app version.'),
+        ).toBeNull();
+      } else {
+        expect(
+          await screen.findByText('Adding LAN addresses is not supported in the web app version.'),
+        ).toBeTruthy();
+        expect(validateOPDSURL).not.toHaveBeenCalled();
+      }
+    },
+  );
 });
 
 describe('CatalogManager auto-download confirmation (#5746)', () => {

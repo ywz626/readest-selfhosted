@@ -232,35 +232,35 @@ describe('Android PDF endpoint handles', () => {
     expect(setSelection.mock.calls.at(-1)![0]).toMatchObject({ handlesSuppressed: true });
   });
 
-  test.each([
-    'PDF',
-    'EPUB',
-  ])('publishes app handles only for a paginated %s selection', async (format) => {
-    h.appService = { isAndroidApp: true, isMobile: true };
-    h.osPlatform = 'android';
-    h.format = format;
-    h.isFixedLayout = format === 'PDF';
-    const page = makeSelectedPage('a selected phrase', 3);
-    const win = page.doc.defaultView as Window & typeof globalThis;
-    win.Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-    win.Range.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
-    h.contents = [page];
-    const { result, setSelection } = setup();
-    result.current.handleTouchStart();
-    result.current.handleSelectionchange(page.doc, page.index);
-    await flush();
-    result.current.handleTouchEnd();
-    await result.current.handlePointerUp(page.doc, page.index);
-    await flush();
-    expect(page.doc.getSelection()!.toString()).toBe('a selected phrase');
-    const published = setSelection.mock.calls
-      .map(([value]) => value)
-      .filter((value) => typeof value !== 'function');
-    expect(published.at(-1)).toMatchObject({
-      text: 'a selected phrase',
-      handlesSuppressed: format === 'PDF',
-    });
-  });
+  test.each(['PDF', 'EPUB'])(
+    'publishes app handles only for a paginated %s selection',
+    async (format) => {
+      h.appService = { isAndroidApp: true, isMobile: true };
+      h.osPlatform = 'android';
+      h.format = format;
+      h.isFixedLayout = format === 'PDF';
+      const page = makeSelectedPage('a selected phrase', 3);
+      const win = page.doc.defaultView as Window & typeof globalThis;
+      win.Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+      win.Range.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
+      h.contents = [page];
+      const { result, setSelection } = setup();
+      result.current.handleTouchStart();
+      result.current.handleSelectionchange(page.doc, page.index);
+      await flush();
+      result.current.handleTouchEnd();
+      await result.current.handlePointerUp(page.doc, page.index);
+      await flush();
+      expect(page.doc.getSelection()!.toString()).toBe('a selected phrase');
+      const published = setSelection.mock.calls
+        .map(([value]) => value)
+        .filter((value) => typeof value !== 'function');
+      expect(published.at(-1)).toMatchObject({
+        text: 'a selected phrase',
+        handlesSuppressed: format === 'PDF',
+      });
+    },
+  );
 
   // A spread shows two pages, and the other page can still hold an older
   // selection when the finger lifts on this one.

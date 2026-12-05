@@ -45,20 +45,22 @@ const renderTitle = (title: string, width: number, mode: 'list' | 'grid' = 'list
 };
 
 describe('library book titles', () => {
-  it.each([
-    book.title,
-    'LongUnbrokenBookTitle'.repeat(6),
-  ])('shows all lines in a phone-width list for %s', async (title) => {
-    await page.viewport(390, 844);
-    const heading = renderTitle(title, 358);
+  it.each([book.title, 'LongUnbrokenBookTitle'.repeat(6)])(
+    'shows all lines in a phone-width list for %s',
+    async (title) => {
+      await page.viewport(390, 844);
+      const heading = renderTitle(title, 358);
 
-    expect(heading.clientHeight).toBeGreaterThan(parseFloat(getComputedStyle(heading).lineHeight));
-    expect(heading.scrollHeight).toBe(heading.clientHeight);
-    expect(heading.scrollWidth).toBe(heading.clientWidth);
-    expect(screen.getByText(book.author).getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      heading.getBoundingClientRect().bottom,
-    );
-  });
+      expect(heading.clientHeight).toBeGreaterThan(
+        parseFloat(getComputedStyle(heading).lineHeight),
+      );
+      expect(heading.scrollHeight).toBe(heading.clientHeight);
+      expect(heading.scrollWidth).toBe(heading.clientWidth);
+      expect(screen.getByText(book.author).getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        heading.getBoundingClientRect().bottom,
+      );
+    },
+  );
 
   it('keeps titles to one line in a wide list', async () => {
     await page.viewport(1024, 768);

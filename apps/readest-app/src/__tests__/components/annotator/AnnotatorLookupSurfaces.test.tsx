@@ -505,33 +505,36 @@ test.each([
   [true, false, false, false],
   [false, true, false, false],
   [false, true, true, true],
-])('system dictionary saves lookups when enabled (%s), launched (%s) and marked (%s)', async (saveLookups, launched, marked, saved) => {
-  h.lookupSettings.providerEnabled = { 'builtin:system': true };
-  h.lookupSettings.saveLookupsToVocabulary = saveLookups;
-  h.wordMarked = marked;
-  h.invokeSystemDictionary.mockResolvedValue(launched);
-  render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-  await selectText('serendipity');
+])(
+  'system dictionary saves lookups when enabled (%s), launched (%s) and marked (%s)',
+  async (saveLookups, launched, marked, saved) => {
+    h.lookupSettings.providerEnabled = { 'builtin:system': true };
+    h.lookupSettings.saveLookupsToVocabulary = saveLookups;
+    h.wordMarked = marked;
+    h.invokeSystemDictionary.mockResolvedValue(launched);
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('serendipity');
 
-  await act(async () => {
-    h.actions?.['onDictionarySelection']?.();
-  });
-
-  expect(h.invokeSystemDictionary.mock.calls[0]?.[0]).toBe('serendipity');
-  expect(screen.queryByTestId('dictionary-surface')).toBeNull();
-  if (saved) {
-    expect(h.recordLookup).toHaveBeenCalledWith({
-      word: 'serendipity',
-      lang: 'en',
-      occurrence: expect.objectContaining({
-        cfi: 'epubcfi(/6/2!/4/2)',
-        sentence: 'serendipity',
-      }),
+    await act(async () => {
+      h.actions?.['onDictionarySelection']?.();
     });
-  } else {
-    expect(h.recordLookup).not.toHaveBeenCalled();
-  }
-});
+
+    expect(h.invokeSystemDictionary.mock.calls[0]?.[0]).toBe('serendipity');
+    expect(screen.queryByTestId('dictionary-surface')).toBeNull();
+    if (saved) {
+      expect(h.recordLookup).toHaveBeenCalledWith({
+        word: 'serendipity',
+        lang: 'en',
+        occurrence: expect.objectContaining({
+          cfi: 'epubcfi(/6/2!/4/2)',
+          sentence: 'serendipity',
+        }),
+      });
+    } else {
+      expect(h.recordLookup).not.toHaveBeenCalled();
+    }
+  },
+);
 
 // With saving off, a word unmarked or removed (e.g. by a sync) while the OS
 // lookup launches must not be saved back.
@@ -621,18 +624,21 @@ test.each([
   ['', 'en', ''],
   ['book', 'de', 'de'],
   ['book', 'und', ''],
-])('Translate To %j asks the context dictionary about a book in %j in %j (#8262)', async (target, language, asked) => {
-  h.viewSettings.translateTargetLang = target;
-  h.book = { ...h.book, language };
-  h.viewSettings.annotationToolbarItems = ['contextdictionary'];
-  render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-  await selectText('Welten');
+])(
+  'Translate To %j asks the context dictionary about a book in %j in %j (#8262)',
+  async (target, language, asked) => {
+    h.viewSettings.translateTargetLang = target;
+    h.book = { ...h.book, language };
+    h.viewSettings.annotationToolbarItems = ['contextdictionary'];
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('Welten');
 
-  act(() => {
-    fireEvent.click(screen.getByRole('button', { name: 'Context Dictionary' }));
-  });
-  expect(screen.getByTestId('dictionary-surface').dataset['targetLang']).toBe(asked);
-});
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Context Dictionary' }));
+    });
+    expect(screen.getByTestId('dictionary-surface').dataset['targetLang']).toBe(asked);
+  },
+);
 
 describe('the X-Ray tool', () => {
   test('asks the X-Ray alone; Dictionary asks every one', async () => {
@@ -1636,36 +1642,39 @@ describe('the dictionary docked in the Notebook', () => {
   test.each([
     ['a phone in landscape', 890, 411, true],
     ['a phone in portrait', 390, 844, false],
-  ])('the dictionary sheet on %s (%i×%i) offers Pin to Notebook: %s', async (_name, width, height, pins) => {
-    const setViewport = (w: number, hgt: number) => {
-      Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });
-      Object.defineProperty(window, 'innerHeight', { value: hgt, configurable: true });
-    };
-    const { innerWidth, innerHeight } = window;
-    try {
-      setViewport(width, height);
-      h.viewSettings.annotationToolbarItems = ['dictionary'];
-      render(
-        <Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />,
-      );
-      await selectText('serendipity');
-      act(() => {
-        fireEvent.click(screen.getByRole('button', { name: 'Dictionary' }));
-      });
+  ])(
+    'the dictionary sheet on %s (%i×%i) offers Pin to Notebook: %s',
+    async (_name, width, height, pins) => {
+      const setViewport = (w: number, hgt: number) => {
+        Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });
+        Object.defineProperty(window, 'innerHeight', { value: hgt, configurable: true });
+      };
+      const { innerWidth, innerHeight } = window;
+      try {
+        setViewport(width, height);
+        h.viewSettings.annotationToolbarItems = ['dictionary'];
+        render(
+          <Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />,
+        );
+        await selectText('serendipity');
+        act(() => {
+          fireEvent.click(screen.getByRole('button', { name: 'Dictionary' }));
+        });
 
-      expect(screen.getByTestId('dictionary-surface').dataset['kind']).toBe('sheet');
-      expect(!!screen.queryByTestId('dictionary-pin')).toBe(pins);
-      if (!pins) return;
-      await act(async () => {
-        fireEvent.click(screen.getByTestId('dictionary-pin'));
-      });
-      expect(docked()).toMatchObject({ word: 'serendipity', lang: 'en' });
-      expect(h.notebook.setNotebookPin).toHaveBeenCalledWith(true);
-      expect(screen.queryByTestId('dictionary-surface')).toBeNull();
-    } finally {
-      setViewport(innerWidth, innerHeight);
-    }
-  });
+        expect(screen.getByTestId('dictionary-surface').dataset['kind']).toBe('sheet');
+        expect(!!screen.queryByTestId('dictionary-pin')).toBe(pins);
+        if (!pins) return;
+        await act(async () => {
+          fireEvent.click(screen.getByTestId('dictionary-pin'));
+        });
+        expect(docked()).toMatchObject({ word: 'serendipity', lang: 'en' });
+        expect(h.notebook.setNotebookPin).toHaveBeenCalledWith(true);
+        expect(screen.queryByTestId('dictionary-surface')).toBeNull();
+      } finally {
+        setViewport(innerWidth, innerHeight);
+      }
+    },
+  );
 
   // Pin hands the word back as closing the popup does. From the instant
   // dictionary that means reading again unless told to keep the selection
@@ -1801,15 +1810,20 @@ describe('the toolbar while a finger moves the selection', () => {
   test.each([
     [true, [[true], [false]]],
     [false, []],
-  ])('Android app (%s) hands a selection-handle drag to the selector', async (isAndroidApp, calls) => {
-    h.appService = { isAndroidApp };
-    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+  ])(
+    'Android app (%s) hands a selection-handle drag to the selector',
+    async (isAndroidApp, calls) => {
+      h.appService = { isAndroidApp };
+      render(
+        <Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />,
+      );
 
-    await act(async () => {
-      await eventDispatcher.dispatch('native-selection-handle-drag', { dragging: true });
-      await eventDispatcher.dispatch('native-selection-handle-drag', { dragging: false });
-    });
+      await act(async () => {
+        await eventDispatcher.dispatch('native-selection-handle-drag', { dragging: true });
+        await eventDispatcher.dispatch('native-selection-handle-drag', { dragging: false });
+      });
 
-    expect(h.handleSelectionHandleDrag.mock.calls).toEqual(calls);
-  });
+      expect(h.handleSelectionHandleDrag.mock.calls).toEqual(calls);
+    },
+  );
 });

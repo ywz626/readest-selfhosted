@@ -239,7 +239,16 @@ export const useBooksSync = () => {
         releaseSyncLock();
       }
     },
-    [_, user, libraryLoaded, syncBooks, envConfig, releaseSyncLock, pullProgress, setIsPullingLibrary],
+    [
+      _,
+      user,
+      libraryLoaded,
+      syncBooks,
+      envConfig,
+      releaseSyncLock,
+      pullProgress,
+      setIsPullingLibrary,
+    ],
   );
 
   // eslint-disable-next-line react-hooks/exhaustive-deps

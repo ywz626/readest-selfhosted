@@ -72,16 +72,15 @@ describe('customTranslatorAdapter', () => {
   });
 
   // The server merges fields per key, so a key left out of the push keeps its old value.
-  test.each([
-    'thinking',
-    'disabled',
-    'temperature',
-  ] as const)('clearing %s reaches other devices', (key) => {
-    const before = envelopes(customTranslatorAdapter.pack(translator));
-    const after = envelopes(customTranslatorAdapter.pack({ ...translator, [key]: undefined }));
-    const row = makeRow(CUSTOM_TRANSLATOR_KIND, { ...before, ...after });
-    expect(customTranslatorAdapter.unpackRow(row, '')).not.toHaveProperty(key);
-  });
+  test.each(['thinking', 'disabled', 'temperature'] as const)(
+    'clearing %s reaches other devices',
+    (key) => {
+      const before = envelopes(customTranslatorAdapter.pack(translator));
+      const after = envelopes(customTranslatorAdapter.pack({ ...translator, [key]: undefined }));
+      const row = makeRow(CUSTOM_TRANSLATOR_KIND, { ...before, ...after });
+      expect(customTranslatorAdapter.unpackRow(row, '')).not.toHaveProperty(key);
+    },
+  );
 
   test('computeId is the record id', async () => {
     expect(await customTranslatorAdapter.computeId(translator)).toBe('t-1');

@@ -85,31 +85,28 @@ describe('TransferQueuePanel Download All', () => {
     uploadedAt: 1000,
   };
 
-  it.each([
-    'webdav',
-    'googleDrive',
-    's3',
-    'onedrive',
-    'icloud',
-  ] as const)('queues cloud-only books with %s enabled and Readest Cloud off', (provider) => {
-    setCachedUserPlan('plus');
-    withSettings({ readestCloud: { enabled: false }, [provider]: { enabled: true } });
-    useLibraryStore.setState({
-      getVisibleLibrary: () => [
-        cloudOnlyBook,
-        localOnlyBook,
-        { ...cloudOnlyBook, downloadedAt: 1000 },
-        { ...cloudOnlyBook, hash: 'feed', url: 'feed://subscription' },
-      ],
-    });
-    const queueDownload = vi.spyOn(transferManager, 'queueDownload').mockReturnValue('t-1');
+  it.each(['webdav', 'googleDrive', 's3', 'onedrive', 'icloud'] as const)(
+    'queues cloud-only books with %s enabled and Readest Cloud off',
+    (provider) => {
+      setCachedUserPlan('plus');
+      withSettings({ readestCloud: { enabled: false }, [provider]: { enabled: true } });
+      useLibraryStore.setState({
+        getVisibleLibrary: () => [
+          cloudOnlyBook,
+          localOnlyBook,
+          { ...cloudOnlyBook, downloadedAt: 1000 },
+          { ...cloudOnlyBook, hash: 'feed', url: 'feed://subscription' },
+        ],
+      });
+      const queueDownload = vi.spyOn(transferManager, 'queueDownload').mockReturnValue('t-1');
 
-    render(<TransferQueuePanel />);
-    fireEvent.click(screen.getByLabelText('Download All'));
+      render(<TransferQueuePanel />);
+      fireEvent.click(screen.getByLabelText('Download All'));
 
-    expect(queueDownload).toHaveBeenCalledExactlyOnceWith(cloudOnlyBook, undefined, true);
-    expect(screen.queryByLabelText('Upload All')).toBeNull();
-  });
+      expect(queueDownload).toHaveBeenCalledExactlyOnceWith(cloudOnlyBook, undefined, true);
+      expect(screen.queryByLabelText('Upload All')).toBeNull();
+    },
+  );
 
   it('is hidden when all providers are disabled', () => {
     withSettings({ readestCloud: { enabled: false } });

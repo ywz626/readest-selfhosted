@@ -69,23 +69,18 @@ for (const [stage, fullRefresh] of [false, true].entries()) {
       expect(h.pull).toHaveBeenCalledWith(fullRefresh, true);
     });
 
-    it.each([
-      'webdav',
-      'googleDrive',
-      's3',
-      'onedrive',
-      'icloud',
-      'kosync',
-      'bookorbit',
-    ] as const)('does not require a Readest account when %s is enabled', async (provider) => {
-      const settings = useSettingsStore.getState().settings;
-      useSettingsStore.setState({
-        settings: { ...settings, [provider]: { ...settings[provider], enabled: true } },
-      });
-      await refresh();
-      expect(h.login).not.toHaveBeenCalled();
-      expect(h.pull).toHaveBeenCalledWith(fullRefresh, true);
-    });
+    it.each(['webdav', 'googleDrive', 's3', 'onedrive', 'icloud', 'kosync', 'bookorbit'] as const)(
+      'does not require a Readest account when %s is enabled',
+      async (provider) => {
+        const settings = useSettingsStore.getState().settings;
+        useSettingsStore.setState({
+          settings: { ...settings, [provider]: { ...settings[provider], enabled: true } },
+        });
+        await refresh();
+        expect(h.login).not.toHaveBeenCalled();
+        expect(h.pull).toHaveBeenCalledWith(fullRefresh, true);
+      },
+    );
 
     it('prompts for sign-in when the only file backend is paused by the plan gate', async () => {
       setCachedUserPlan('free');

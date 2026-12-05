@@ -92,85 +92,82 @@ afterEach(() => {
   cleanup();
 });
 
-describe.each(forms)('$kind connect form: Forget (#7799)', ({
-  kind,
-  Form,
-  saved,
-  forgotten,
-  inputs,
-}) => {
-  test('Forget clears the saved connection here and empties the form', async () => {
-    setConnection(kind, saved);
-    render(<Form />);
+describe.each(forms)(
+  '$kind connect form: Forget (#7799)',
+  ({ kind, Form, saved, forgotten, inputs }) => {
+    test('Forget clears the saved connection here and empties the form', async () => {
+      setConnection(kind, saved);
+      render(<Form />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
 
-    await waitFor(() => {
-      expect(useSettingsStore.getState().settings[kind]).toMatchObject(forgotten);
-    });
-    expect(ask).toHaveBeenCalledTimes(1);
-    expect(useSettingsStore.getState().settings[kind]).toMatchObject({ deviceId: 'dev-1' });
-    for (const [id, value] of Object.entries(inputs)) {
-      expect((document.getElementById(id) as HTMLInputElement).value).toBe(value);
-    }
-    expect(screen.queryByRole('button', { name: 'Forget' })).toBeNull();
-  });
-
-  test('cancelling the confirmation keeps the connection', async () => {
-    ask.mockResolvedValue(false);
-    setConnection(kind, saved);
-    render(<Form />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
-
-    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-    expect(useSettingsStore.getState().settings[kind]).toMatchObject(saved);
-  });
-
-  test('an open form drops the saved values when the connection is forgotten elsewhere', () => {
-    setConnection(kind, saved);
-    render(<Form />);
-
-    // Another window's broadcast, or a pull from a device that forgot it.
-    act(() => setConnection(kind, forgotten));
-
-    for (const [id, value] of Object.entries(inputs)) {
-      expect((document.getElementById(id) as HTMLInputElement).value).toBe(value);
-    }
-  });
-
-  test('Forget is disabled while a Connect is pending', () => {
-    setConnection(kind, saved);
-    render(<Form />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-
-    expect(screen.getByRole('button', { name: 'Forget' })).toHaveProperty('disabled', true);
-  });
-
-  test('Connect is disabled while a Forget is running', async () => {
-    vi.mocked(publishConnectionForget).mockImplementationOnce(() => new Promise(() => {}));
-    setConnection(kind, saved);
-    render(<Form />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
-    await waitFor(() => {
-      expect(useSettingsStore.getState().settings[kind]).toMatchObject(forgotten);
-    });
-    // Another server typed in before the Forget's upload finished.
-    for (const id of Object.keys(inputs)) {
-      fireEvent.change(document.getElementById(id)!, {
-        target: { value: 'https://x.example.com' },
+      await waitFor(() => {
+        expect(useSettingsStore.getState().settings[kind]).toMatchObject(forgotten);
       });
-    }
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(useSettingsStore.getState().settings[kind]).toMatchObject({ deviceId: 'dev-1' });
+      for (const [id, value] of Object.entries(inputs)) {
+        expect((document.getElementById(id) as HTMLInputElement).value).toBe(value);
+      }
+      expect(screen.queryByRole('button', { name: 'Forget' })).toBeNull();
+    });
 
-    expect(screen.getByRole('button', { name: 'Connect' })).toHaveProperty('disabled', true);
-  });
+    test('cancelling the confirmation keeps the connection', async () => {
+      ask.mockResolvedValue(false);
+      setConnection(kind, saved);
+      render(<Form />);
 
-  test('no Forget when nothing is saved', () => {
-    setConnection(kind, forgotten);
-    render(<Form />);
+      fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
 
-    expect(screen.queryByRole('button', { name: 'Forget' })).toBeNull();
-  });
-});
+      await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+      expect(useSettingsStore.getState().settings[kind]).toMatchObject(saved);
+    });
+
+    test('an open form drops the saved values when the connection is forgotten elsewhere', () => {
+      setConnection(kind, saved);
+      render(<Form />);
+
+      // Another window's broadcast, or a pull from a device that forgot it.
+      act(() => setConnection(kind, forgotten));
+
+      for (const [id, value] of Object.entries(inputs)) {
+        expect((document.getElementById(id) as HTMLInputElement).value).toBe(value);
+      }
+    });
+
+    test('Forget is disabled while a Connect is pending', () => {
+      setConnection(kind, saved);
+      render(<Form />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+      expect(screen.getByRole('button', { name: 'Forget' })).toHaveProperty('disabled', true);
+    });
+
+    test('Connect is disabled while a Forget is running', async () => {
+      vi.mocked(publishConnectionForget).mockImplementationOnce(() => new Promise(() => {}));
+      setConnection(kind, saved);
+      render(<Form />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Forget' }));
+      await waitFor(() => {
+        expect(useSettingsStore.getState().settings[kind]).toMatchObject(forgotten);
+      });
+      // Another server typed in before the Forget's upload finished.
+      for (const id of Object.keys(inputs)) {
+        fireEvent.change(document.getElementById(id)!, {
+          target: { value: 'https://x.example.com' },
+        });
+      }
+
+      expect(screen.getByRole('button', { name: 'Connect' })).toHaveProperty('disabled', true);
+    });
+
+    test('no Forget when nothing is saved', () => {
+      setConnection(kind, forgotten);
+      render(<Form />);
+
+      expect(screen.queryByRole('button', { name: 'Forget' })).toBeNull();
+    });
+  },
+);

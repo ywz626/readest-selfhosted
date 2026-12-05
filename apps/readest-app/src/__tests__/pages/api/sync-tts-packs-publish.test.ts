@@ -64,33 +64,34 @@ beforeEach(() => {
 });
 
 describe('pack-only config publication', () => {
-  it.each([
-    0, 1_000, 50_000,
-  ])('unions packs without changing the server position or timestamp (%s)', async (updatedAt) => {
-    const server = {
-      user_id: 'test-user',
-      book_hash: 'test-book',
-      meta_hash: 'test-meta',
-      location: 'server-cfi',
-      xpointer: 'server-xpointer',
-      progress: '[80,100]',
-      view_settings: '{"referencePageCount":200}',
-      tts_packs: '{"webdav":["2-b.mp3"]}',
-      updated_at: new Date(updatedAt).toISOString(),
-    };
-    db.config = server;
+  it.each([0, 1_000, 50_000])(
+    'unions packs without changing the server position or timestamp (%s)',
+    async (updatedAt) => {
+      const server = {
+        user_id: 'test-user',
+        book_hash: 'test-book',
+        meta_hash: 'test-meta',
+        location: 'server-cfi',
+        xpointer: 'server-xpointer',
+        progress: '[80,100]',
+        view_settings: '{"referencePageCount":200}',
+        tts_packs: '{"webdav":["2-b.mp3"]}',
+        updated_at: new Date(updatedAt).toISOString(),
+      };
+      db.config = server;
 
-    const response = await publish();
+      const response = await publish();
 
-    expect(response.status).toBe(200);
-    expect(db.writes).toEqual([
-      { ...server, tts_packs: '{"webdav":["2-b.mp3"],"readest":["1-a.mp3"]}' },
-    ]);
-    expect((await response.json()).configs).toEqual(db.writes);
+      expect(response.status).toBe(200);
+      expect(db.writes).toEqual([
+        { ...server, tts_packs: '{"webdav":["2-b.mp3"],"readest":["1-a.mp3"]}' },
+      ]);
+      expect((await response.json()).configs).toEqual(db.writes);
 
-    await publish();
-    expect(db.writes).toHaveLength(1);
-  });
+      await publish();
+      expect(db.writes).toHaveLength(1);
+    },
+  );
 
   it('seeds the pack record when no cloud config exists', async () => {
     const response = await publish();

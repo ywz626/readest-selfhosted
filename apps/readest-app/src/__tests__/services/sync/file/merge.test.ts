@@ -656,19 +656,25 @@ describe('original filename reconciliation', () => {
   test.each([
     ['mergeBookMetadata', mergeBookMetadata],
     ['resolvePublishedBook', resolvePublishedBook],
-  ] as const)('%s fills missing provenance without changing title, managed path, or clocks', (_name, merge) => {
-    expect(merge(local, remote)).toEqual({ ...local, originalFilename: 'Device Manual.PDF' });
-    expect(local.originalFilename).toBeUndefined();
-  });
+  ] as const)(
+    '%s fills missing provenance without changing title, managed path, or clocks',
+    (_name, merge) => {
+      expect(merge(local, remote)).toEqual({ ...local, originalFilename: 'Device Manual.PDF' });
+      expect(local.originalFilename).toBeUndefined();
+    },
+  );
 
   test.each([
     ['mergeBookMetadata', mergeBookMetadata],
     ['resolvePublishedBook', resolvePublishedBook],
-  ] as const)('%s preserves an existing filename and does not invent absent provenance', (_name, merge) => {
-    const named = { ...local, originalFilename: 'Original.pdf' };
-    expect(merge(named, remote)).toEqual(named);
-    expect(merge(local, { ...remote, originalFilename: undefined })).toEqual(local);
-  });
+  ] as const)(
+    '%s preserves an existing filename and does not invent absent provenance',
+    (_name, merge) => {
+      const named = { ...local, originalFilename: 'Original.pdf' };
+      expect(merge(named, remote)).toEqual(named);
+      expect(merge(local, { ...remote, originalFilename: undefined })).toEqual(local);
+    },
+  );
 
   test('Full Sync repairs missing provenance once, without requiring newer clocks', () => {
     expect(isRemoteBookMissingLocally(local, remote)).toBe(true);

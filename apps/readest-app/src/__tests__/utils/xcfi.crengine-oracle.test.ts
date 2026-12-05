@@ -103,118 +103,119 @@ const resolveFakeCFI = async (book: BookDoc, cfi: string) => {
 
 const isWholeBook = (oracle: Oracle) => oracle.fb2 || oracle.mobi;
 
-describe.each(
-  cases.filter((c) => isWholeBook(c.oracle)),
-)('crengine $oracle.epub XPointer oracle', ({ oracle, epub }) => {
-  it('converts every sampled word both ways exactly as crengine does', async () => {
-    const book = await openBook(epub);
-    // Parse each section once: a MOBI novel re-parsed per word runs out of memory.
-    for (const section of book.sections) {
-      const createDocument = section.createDocument.bind(section);
-      let doc: Promise<Document> | undefined;
-      section.createDocument = () => (doc ??= createDocument());
-    }
-    const pull: string[] = [];
-    const push: string[] = [];
-    const words = oracle.words!;
-    for (const word of words) {
-      // KOReader -> Readest: the range must cover exactly crengine's word.
-      let resolved: { index: number; range: Range } | null = null;
-      try {
-        const cfi = await getCFIFromXPointerRange(word.xp, word.xp_end, book);
-        resolved = await resolveFakeCFI(book, cfi);
-        const got = resolved.range.toString();
-        if (got !== word.text) {
-          pull.push(`${word.xp}: expected "${word.text}", got "${got}"`);
-          resolved = null;
-        }
-      } catch (e) {
-        pull.push(`${word.xp}: ${String(e).split('\n')[0]}`);
+describe.each(cases.filter((c) => isWholeBook(c.oracle)))(
+  'crengine $oracle.epub XPointer oracle',
+  ({ oracle, epub }) => {
+    it('converts every sampled word both ways exactly as crengine does', async () => {
+      const book = await openBook(epub);
+      // Parse each section once: a MOBI novel re-parsed per word runs out of memory.
+      for (const section of book.sections) {
+        const createDocument = section.createDocument.bind(section);
+        let doc: Promise<Document> | undefined;
+        section.createDocument = () => (doc ??= createDocument());
       }
-      if (!resolved) continue;
-
-      // Readest -> KOReader: a highlight on that range must come back as
-      // crengine's own pointers.
-      try {
-        const base = CFI.fake.fromIndex(resolved.index);
-        const cfi = CFI.joinIndir(base, CFI.fromRange(resolved.range));
-        const format = oracle.fb2 ? 'FB2' : 'MOBI';
-        const back = await getXPointerFromCFI(cfi, undefined, undefined, book, format);
-        if (
-          !samePointer(oracle, back.pos0, word.xp) ||
-          !samePointer(oracle, back.pos1, word.xp_end)
-        ) {
-          push.push(
-            `"${word.text}": expected ${word.xp} .. ${word.xp_end}, got ${back.pos0} .. ${back.pos1}`,
-          );
-        }
-      } catch (e) {
-        push.push(`"${word.text}": ${String(e).split('\n')[0]}`);
-      }
-    }
-    expect(words.length).toBeGreaterThan(0);
-    expect(oracle.unindexed_mismatches ?? []).toEqual([]);
-    expect.soft(pull, summarize('KOReader -> Readest', pull, words.length)).toEqual([]);
-    expect.soft(push, summarize('Readest -> KOReader', push, words.length)).toEqual([]);
-  }, 120000);
-});
-
-describe.each(cases.filter((c) => !isWholeBook(c.oracle)))('crengine XPointer oracle: $name', ({
-  oracle,
-  epub,
-}) => {
-  it('converts every sampled word both ways exactly as crengine does', async () => {
-    const book = await openBook(epub);
-    expect(book.sections!.length).toBe(oracle.fragments.length);
-
-    const pull: string[] = [];
-    const push: string[] = [];
-    let words = 0;
-    for (const fragment of oracle.fragments) {
-      const { index } = fragment;
-      const section = book.sections![index]!;
-      const doc = await section.createDocument();
-      const converter = new XCFI(doc, index);
-      const base = section.cfi ?? CFI.fake.fromIndex(index);
-
-      for (const word of fragment.words) {
-        words++;
-        const xp = indexed(word.xp);
-        const xpEnd = indexed(word.xp_end);
-
+      const pull: string[] = [];
+      const push: string[] = [];
+      const words = oracle.words!;
+      for (const word of words) {
         // KOReader -> Readest: the range must cover exactly crengine's word.
-        let range: Range | null = null;
+        let resolved: { index: number; range: Range } | null = null;
         try {
-          const cfi = await getCFIFromXPointerRange(xp, xpEnd, book);
-          const anchored = book.resolveCFI!(cfi)?.anchor?.(doc);
-          const got =
-            !anchored || typeof anchored === 'number' ? '<unresolved>' : anchored.toString();
-          if (got === word.text) range = anchored as Range;
-          else pull.push(`${xp}: expected "${word.text}", got "${got}"`);
+          const cfi = await getCFIFromXPointerRange(word.xp, word.xp_end, book);
+          resolved = await resolveFakeCFI(book, cfi);
+          const got = resolved.range.toString();
+          if (got !== word.text) {
+            pull.push(`${word.xp}: expected "${word.text}", got "${got}"`);
+            resolved = null;
+          }
         } catch (e) {
-          pull.push(`${xp}: ${String(e).split('\n')[0]}`);
+          pull.push(`${word.xp}: ${String(e).split('\n')[0]}`);
         }
-        if (!range) continue; // no trusted location to push from; reported above
+        if (!resolved) continue;
 
         // Readest -> KOReader: a highlight on that range must come back as
         // crengine's own pointers.
         try {
-          const cfi = CFI.joinIndir(base, CFI.fromRange(range));
-          const back = converter.cfiToXPointer(cfi);
-          if (!samePointer(oracle, back.pos0, xp) || !samePointer(oracle, back.pos1, xpEnd)) {
+          const base = CFI.fake.fromIndex(resolved.index);
+          const cfi = CFI.joinIndir(base, CFI.fromRange(resolved.range));
+          const format = oracle.fb2 ? 'FB2' : 'MOBI';
+          const back = await getXPointerFromCFI(cfi, undefined, undefined, book, format);
+          if (
+            !samePointer(oracle, back.pos0, word.xp) ||
+            !samePointer(oracle, back.pos1, word.xp_end)
+          ) {
             push.push(
-              `"${word.text}": expected ${xp} .. ${xpEnd}, got ${back.pos0} .. ${back.pos1}`,
+              `"${word.text}": expected ${word.xp} .. ${word.xp_end}, got ${back.pos0} .. ${back.pos1}`,
             );
           }
         } catch (e) {
           push.push(`"${word.text}": ${String(e).split('\n')[0]}`);
         }
       }
-    }
+      expect(words.length).toBeGreaterThan(0);
+      expect(oracle.unindexed_mismatches ?? []).toEqual([]);
+      expect.soft(pull, summarize('KOReader -> Readest', pull, words.length)).toEqual([]);
+      expect.soft(push, summarize('Readest -> KOReader', push, words.length)).toEqual([]);
+    }, 120000);
+  },
+);
 
-    expect(oracle.unindexed_mismatches ?? []).toEqual([]);
-    // Report both directions in one run rather than stopping at the first.
-    expect.soft(pull, summarize('KOReader -> Readest', pull, words)).toEqual([]);
-    expect.soft(push, summarize('Readest -> KOReader', push, words)).toEqual([]);
-  }, 120000);
-});
+describe.each(cases.filter((c) => !isWholeBook(c.oracle)))(
+  'crengine XPointer oracle: $name',
+  ({ oracle, epub }) => {
+    it('converts every sampled word both ways exactly as crengine does', async () => {
+      const book = await openBook(epub);
+      expect(book.sections!.length).toBe(oracle.fragments.length);
+
+      const pull: string[] = [];
+      const push: string[] = [];
+      let words = 0;
+      for (const fragment of oracle.fragments) {
+        const { index } = fragment;
+        const section = book.sections![index]!;
+        const doc = await section.createDocument();
+        const converter = new XCFI(doc, index);
+        const base = section.cfi ?? CFI.fake.fromIndex(index);
+
+        for (const word of fragment.words) {
+          words++;
+          const xp = indexed(word.xp);
+          const xpEnd = indexed(word.xp_end);
+
+          // KOReader -> Readest: the range must cover exactly crengine's word.
+          let range: Range | null = null;
+          try {
+            const cfi = await getCFIFromXPointerRange(xp, xpEnd, book);
+            const anchored = book.resolveCFI!(cfi)?.anchor?.(doc);
+            const got =
+              !anchored || typeof anchored === 'number' ? '<unresolved>' : anchored.toString();
+            if (got === word.text) range = anchored as Range;
+            else pull.push(`${xp}: expected "${word.text}", got "${got}"`);
+          } catch (e) {
+            pull.push(`${xp}: ${String(e).split('\n')[0]}`);
+          }
+          if (!range) continue; // no trusted location to push from; reported above
+
+          // Readest -> KOReader: a highlight on that range must come back as
+          // crengine's own pointers.
+          try {
+            const cfi = CFI.joinIndir(base, CFI.fromRange(range));
+            const back = converter.cfiToXPointer(cfi);
+            if (!samePointer(oracle, back.pos0, xp) || !samePointer(oracle, back.pos1, xpEnd)) {
+              push.push(
+                `"${word.text}": expected ${xp} .. ${xpEnd}, got ${back.pos0} .. ${back.pos1}`,
+              );
+            }
+          } catch (e) {
+            push.push(`"${word.text}": ${String(e).split('\n')[0]}`);
+          }
+        }
+      }
+
+      expect(oracle.unindexed_mismatches ?? []).toEqual([]);
+      // Report both directions in one run rather than stopping at the first.
+      expect.soft(pull, summarize('KOReader -> Readest', pull, words)).toEqual([]);
+      expect.soft(push, summarize('Readest -> KOReader', push, words)).toEqual([]);
+    }, 120000);
+  },
+);

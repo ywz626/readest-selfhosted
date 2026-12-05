@@ -694,31 +694,31 @@ describe('ReadingRuler', () => {
       ).toBeGreaterThan(lineHeight);
     });
 
-    it.each([
-      'band',
-      'line',
-    ] as const)('resizes immediately after moving a fixed-layout %s ruler and changing style', async (style) => {
-      const settings = { ...viewSettings, readingRulerStyle: style };
-      const { container, rerender } = render(
-        <ReadingRuler {...lineProps} bookFormat='PDF' viewSettings={settings} />,
-      );
-      eventDispatcher.dispatchSync('reading-ruler-move', {
-        bookKey: 'book-1',
-        direction: 'forward',
-      });
-      const ruler = () => container.querySelector('.ruler') as HTMLElement;
-      await waitFor(() =>
-        expect(parseFloat(ruler().style.height)).toBe(style === 'band' ? 56 : 28),
-      );
-      rerender(
-        <ReadingRuler
-          {...lineProps}
-          bookFormat='PDF'
-          viewSettings={{ ...settings, readingRulerStyle: style === 'band' ? 'line' : 'band' }}
-        />,
-      );
-      expect(parseFloat(ruler().style.height)).toBe(style === 'band' ? 28 : 56);
-    });
+    it.each(['band', 'line'] as const)(
+      'resizes immediately after moving a fixed-layout %s ruler and changing style',
+      async (style) => {
+        const settings = { ...viewSettings, readingRulerStyle: style };
+        const { container, rerender } = render(
+          <ReadingRuler {...lineProps} bookFormat='PDF' viewSettings={settings} />,
+        );
+        eventDispatcher.dispatchSync('reading-ruler-move', {
+          bookKey: 'book-1',
+          direction: 'forward',
+        });
+        const ruler = () => container.querySelector('.ruler') as HTMLElement;
+        await waitFor(() =>
+          expect(parseFloat(ruler().style.height)).toBe(style === 'band' ? 56 : 28),
+        );
+        rerender(
+          <ReadingRuler
+            {...lineProps}
+            bookFormat='PDF'
+            viewSettings={{ ...settings, readingRulerStyle: style === 'band' ? 'line' : 'band' }}
+          />,
+        );
+        expect(parseFloat(ruler().style.height)).toBe(style === 'band' ? 28 : 56);
+      },
+    );
 
     it('places the line after the complete height of large text', () => {
       const content = makePaginatedContent(0, 800, [
@@ -747,30 +747,30 @@ describe('ReadingRuler', () => {
       { isVertical: false, rtl: false },
       { isVertical: true, rtl: false },
       { isVertical: true, rtl: true },
-    ])('keeps the line visible at a fixed-layout boundary: $isVertical / $rtl', ({
-      isVertical,
-      rtl,
-    }) => {
-      const { container } = render(
-        <ReadingRuler
-          {...lineProps}
-          isVertical={isVertical}
-          rtl={rtl}
-          position={99}
-          bookFormat='PDF'
-          viewSettings={{ ...viewSettings, readingRulerStyle: 'line' }}
-        />,
-      );
-      const ruler = container.querySelector('.ruler') as HTMLElement;
-      const line = container.querySelector('.ruler-line') as HTMLElement;
-      const dimension = isVertical ? 800 : 1000;
-      const start =
-        (parseFloat(isVertical ? ruler.style.left : ruler.style.top) / 100) * dimension -
-        parseFloat(isVertical ? ruler.style.width : ruler.style.height) / 2;
-      const lineStart = start + parseFloat(isVertical ? line.style.left : line.style.top);
-      expect(lineStart).toBeGreaterThanOrEqual(0);
-      expect(lineStart + 2).toBeLessThanOrEqual(dimension);
-    });
+    ])(
+      'keeps the line visible at a fixed-layout boundary: $isVertical / $rtl',
+      ({ isVertical, rtl }) => {
+        const { container } = render(
+          <ReadingRuler
+            {...lineProps}
+            isVertical={isVertical}
+            rtl={rtl}
+            position={99}
+            bookFormat='PDF'
+            viewSettings={{ ...viewSettings, readingRulerStyle: 'line' }}
+          />,
+        );
+        const ruler = container.querySelector('.ruler') as HTMLElement;
+        const line = container.querySelector('.ruler-line') as HTMLElement;
+        const dimension = isVertical ? 800 : 1000;
+        const start =
+          (parseFloat(isVertical ? ruler.style.left : ruler.style.top) / 100) * dimension -
+          parseFloat(isVertical ? ruler.style.width : ruler.style.height) / 2;
+        const lineStart = start + parseFloat(isVertical ? line.style.left : line.style.top);
+        expect(lineStart).toBeGreaterThanOrEqual(0);
+        expect(lineStart + 2).toBeLessThanOrEqual(dimension);
+      },
+    );
 
     it.each([
       { isVertical: false, rtl: false },

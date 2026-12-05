@@ -339,23 +339,26 @@ describe('FileSyncEngine.syncLibrary — a deleted book must stay deleted', () =
   test.each([
     ['with file-delete intent', { fileSyncDeletionRequestedAt: 200 }],
     ['without file-delete intent', {}],
-  ])('a new device does not re-add a tombstoned book whose folder is still there (%s)', async (_name, intent) => {
-    const captured: Captured = { writes: [], deletedDirs: [] };
-    const provider = fakeProvider({
-      readText: indexOnly([makeBook('h1', { updatedAt: 200, deletedAt: 200, ...intent })]),
-      list: bookDirListing,
-      captured,
-    });
-    const addBookToLibrary = vi.fn<(b: Book) => Promise<void>>(async () => {});
+  ])(
+    'a new device does not re-add a tombstoned book whose folder is still there (%s)',
+    async (_name, intent) => {
+      const captured: Captured = { writes: [], deletedDirs: [] };
+      const provider = fakeProvider({
+        readText: indexOnly([makeBook('h1', { updatedAt: 200, deletedAt: 200, ...intent })]),
+        list: bookDirListing,
+        captured,
+      });
+      const addBookToLibrary = vi.fn<(b: Book) => Promise<void>>(async () => {});
 
-    const res = await new FileSyncEngine(provider, fakeStore({ addBookToLibrary })).syncLibrary(
-      [],
-      { strategy: 'silent', syncBooks: true, deviceId: 'new' },
-    );
+      const res = await new FileSyncEngine(provider, fakeStore({ addBookToLibrary })).syncLibrary(
+        [],
+        { strategy: 'silent', syncBooks: true, deviceId: 'new' },
+      );
 
-    expect(addBookToLibrary).not.toHaveBeenCalled();
-    expect(res.booksAdded).toBe(0);
-  });
+      expect(addBookToLibrary).not.toHaveBeenCalled();
+      expect(res.booksAdded).toBe(0);
+    },
+  );
 
   test('the run after publishing a deletion lists again and removes the folder', async () => {
     const captured: Captured = { writes: [], deletedDirs: [] };

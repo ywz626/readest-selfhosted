@@ -110,61 +110,60 @@ afterEach(async () => {
 });
 
 describe('publishSettingsIfChanged', () => {
-  test.each([
-    'startup',
-    'published',
-    'remote',
-  ] as const)('publishes in-place custom theme changes after a %s snapshot', async (source) => {
-    const settings = makeSettings();
-    settings.globalReadSettings.customThemes = [];
-    await publishSettingsIfChanged(settings);
-    if (source === 'startup') {
-      await __resetSettingsSyncForTests();
-      initSettingsSync(settings);
-    } else if (source === 'remote') {
-      applyRemoteSettings(makeEnvConfig(), {
-        name: 'singleton',
-        patch: {
-          globalReadSettings: { customThemes: [] },
-        } as unknown as Partial<SystemSettings>,
-      });
-    }
-    const current = source === 'remote' ? useSettingsStore.getState().settings : settings;
-    await publishSettingsIfChanged(current);
-    publishMock.mockClear();
+  test.each(['startup', 'published', 'remote'] as const)(
+    'publishes in-place custom theme changes after a %s snapshot',
+    async (source) => {
+      const settings = makeSettings();
+      settings.globalReadSettings.customThemes = [];
+      await publishSettingsIfChanged(settings);
+      if (source === 'startup') {
+        await __resetSettingsSyncForTests();
+        initSettingsSync(settings);
+      } else if (source === 'remote') {
+        applyRemoteSettings(makeEnvConfig(), {
+          name: 'singleton',
+          patch: {
+            globalReadSettings: { customThemes: [] },
+          } as unknown as Partial<SystemSettings>,
+        });
+      }
+      const current = source === 'remote' ? useSettingsStore.getState().settings : settings;
+      await publishSettingsIfChanged(current);
+      publishMock.mockClear();
 
-    const theme: CustomTheme = {
-      name: 'custom',
-      label: 'Custom',
-      colors: {
-        light: { bg: '#ffffff', fg: '#000000', primary: '#0066cc' },
-        dark: { bg: '#000000', fg: '#ffffff', primary: '#0066cc' },
-      },
-    };
-    // saveCustomTheme pushes into the live array, then reuses that settings object.
-    current.globalReadSettings.customThemes.push(theme);
-    await publishSettingsIfChanged(current);
-    expect(publishMock).toHaveBeenCalledTimes(1);
-    expect(publishMock.mock.calls[0]![1].patch.globalReadSettings.customThemes).toEqual([theme]);
-    publishMock.mockClear();
+      const theme: CustomTheme = {
+        name: 'custom',
+        label: 'Custom',
+        colors: {
+          light: { bg: '#ffffff', fg: '#000000', primary: '#0066cc' },
+          dark: { bg: '#000000', fg: '#ffffff', primary: '#0066cc' },
+        },
+      };
+      // saveCustomTheme pushes into the live array, then reuses that settings object.
+      current.globalReadSettings.customThemes.push(theme);
+      await publishSettingsIfChanged(current);
+      expect(publishMock).toHaveBeenCalledTimes(1);
+      expect(publishMock.mock.calls[0]![1].patch.globalReadSettings.customThemes).toEqual([theme]);
+      publishMock.mockClear();
 
-    theme.colors.dark.bg = '#112233';
-    await publishSettingsIfChanged(current);
-    expect(publishMock).toHaveBeenCalledTimes(1);
-    expect(
-      publishMock.mock.calls[0]![1].patch.globalReadSettings.customThemes[0].colors.dark.bg,
-    ).toBe('#112233');
-    publishMock.mockClear();
+      theme.colors.dark.bg = '#112233';
+      await publishSettingsIfChanged(current);
+      expect(publishMock).toHaveBeenCalledTimes(1);
+      expect(
+        publishMock.mock.calls[0]![1].patch.globalReadSettings.customThemes[0].colors.dark.bg,
+      ).toBe('#112233');
+      publishMock.mockClear();
 
-    current.globalReadSettings.customThemes.splice(0, 1);
-    await publishSettingsIfChanged(current);
-    expect(publishMock).toHaveBeenCalledTimes(1);
-    expect(publishMock.mock.calls[0]![1].patch.globalReadSettings.customThemes).toEqual([]);
-    publishMock.mockClear();
+      current.globalReadSettings.customThemes.splice(0, 1);
+      await publishSettingsIfChanged(current);
+      expect(publishMock).toHaveBeenCalledTimes(1);
+      expect(publishMock.mock.calls[0]![1].patch.globalReadSettings.customThemes).toEqual([]);
+      publishMock.mockClear();
 
-    await publishSettingsIfChanged(current);
-    expect(publishMock).not.toHaveBeenCalled();
-  });
+      await publishSettingsIfChanged(current);
+      expect(publishMock).not.toHaveBeenCalled();
+    },
+  );
 
   test('first call publishes every populated whitelisted field', async () => {
     await publishSettingsIfChanged(makeSettings());
@@ -1216,26 +1215,27 @@ describe('Forget a WebDAV / S3 connection (#7799)', () => {
     expect(Object.values(shipped)).not.toContain('');
   });
 
-  test.each(
-    kinds,
-  )('a device still connected to %s keeps its copy when another device forgets it', async (kind) => {
-    const connected = withConnection(kind, connections[kind].saved, true);
-    useSettingsStore.setState({ ...useSettingsStore.getState(), settings: connected });
-    enableCredentialsSync();
-    await publishSettingsIfChanged(useSettingsStore.getState().settings);
-    publishMock.mockClear();
+  test.each(kinds)(
+    'a device still connected to %s keeps its copy when another device forgets it',
+    async (kind) => {
+      const connected = withConnection(kind, connections[kind].saved, true);
+      useSettingsStore.setState({ ...useSettingsStore.getState(), settings: connected });
+      enableCredentialsSync();
+      await publishSettingsIfChanged(useSettingsStore.getState().settings);
+      publishMock.mockClear();
 
-    applyRemoteSettings(makeEnvConfig(), {
-      name: 'singleton',
-      patch: { [kind]: connections[kind].forgotten } as Partial<SystemSettings>,
-    });
-    await flushHashWrites();
+      applyRemoteSettings(makeEnvConfig(), {
+        name: 'singleton',
+        patch: { [kind]: connections[kind].forgotten } as Partial<SystemSettings>,
+      });
+      await flushHashWrites();
 
-    expect(useSettingsStore.getState().settings[kind]).toMatchObject(connections[kind].saved);
-    // Its copy is not mistaken for a new value and uploaded again.
-    await publishSettingsIfChanged(useSettingsStore.getState().settings);
-    expect(publishMock).not.toHaveBeenCalled();
-  });
+      expect(useSettingsStore.getState().settings[kind]).toMatchObject(connections[kind].saved);
+      // Its copy is not mistaken for a new value and uploaded again.
+      await publishSettingsIfChanged(useSettingsStore.getState().settings);
+      expect(publishMock).not.toHaveBeenCalled();
+    },
+  );
 
   test.each(kinds)('a device not connected to %s drops the forgotten connection', async (kind) => {
     const disconnected = withConnection(kind, connections[kind].saved, false);

@@ -232,45 +232,45 @@ describe('saving group membership and shelf order together', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it.each([
-    false,
-    true,
-  ])('recovers both sides after termination at the library-write boundary (membership written: %s)', async (written) => {
-    let persisted = [{ ...original }];
-    let interrupted: ReturnType<typeof snapshot> | undefined;
-    save.mockImplementationOnce(async (books) => {
-      if (written) persisted = structuredClone(books);
-      interrupted = snapshot();
-      throw new Error('process terminated');
-    });
-    await expect(saveBookshelfGroupChanges(env, base, draft, [changed])).rejects.toThrow(
-      'process terminated',
-    );
-    // Discard the graceful catch/rollback and reload the durable state as it
-    // stood at process termination, before any recovery code could run.
-    restart(interrupted!);
-    const imported = { ...original, hash: 'imported' };
-    const deleted = { ...original, hash: 'deleted', deletedAt: 900 };
-    const books = [
-      { ...persisted[0]!, progress: [8, 10] as [number, number], updatedAt: 900 },
-      imported,
-      deleted,
-    ];
-    const recovered = await recoverBookshelfGroupChanges(env, books);
-    expect(recovered[0]).toMatchObject({ groupName: 'B', progress: [8, 10], updatedAt: 900 });
-    expect(recovered).toContainEqual(imported);
-    expect(recovered).toContainEqual(deleted);
-    expect(save.mock.lastCall?.[0]).toEqual(recovered);
-    expect(useLibraryStore.getState().library).toEqual([]);
-    expect(
-      readBookshelves(useSettingsStore.getState().settings).find((s) => s.id === 'default')
-        ?.manualOrder?.['group:B'],
-    ).toEqual(['b:one']);
-    expect(groupJournalKeys()).toEqual([]);
-    const writes = save.mock.calls.length;
-    expect(await recoverBookshelfGroupChanges(env, recovered)).toBe(recovered);
-    expect(save).toHaveBeenCalledTimes(writes);
-  });
+  it.each([false, true])(
+    'recovers both sides after termination at the library-write boundary (membership written: %s)',
+    async (written) => {
+      let persisted = [{ ...original }];
+      let interrupted: ReturnType<typeof snapshot> | undefined;
+      save.mockImplementationOnce(async (books) => {
+        if (written) persisted = structuredClone(books);
+        interrupted = snapshot();
+        throw new Error('process terminated');
+      });
+      await expect(saveBookshelfGroupChanges(env, base, draft, [changed])).rejects.toThrow(
+        'process terminated',
+      );
+      // Discard the graceful catch/rollback and reload the durable state as it
+      // stood at process termination, before any recovery code could run.
+      restart(interrupted!);
+      const imported = { ...original, hash: 'imported' };
+      const deleted = { ...original, hash: 'deleted', deletedAt: 900 };
+      const books = [
+        { ...persisted[0]!, progress: [8, 10] as [number, number], updatedAt: 900 },
+        imported,
+        deleted,
+      ];
+      const recovered = await recoverBookshelfGroupChanges(env, books);
+      expect(recovered[0]).toMatchObject({ groupName: 'B', progress: [8, 10], updatedAt: 900 });
+      expect(recovered).toContainEqual(imported);
+      expect(recovered).toContainEqual(deleted);
+      expect(save.mock.lastCall?.[0]).toEqual(recovered);
+      expect(useLibraryStore.getState().library).toEqual([]);
+      expect(
+        readBookshelves(useSettingsStore.getState().settings).find((s) => s.id === 'default')
+          ?.manualOrder?.['group:B'],
+      ).toEqual(['b:one']);
+      expect(groupJournalKeys()).toEqual([]);
+      const writes = save.mock.calls.length;
+      expect(await recoverBookshelfGroupChanges(env, recovered)).toBe(recovered);
+      expect(save).toHaveBeenCalledTimes(writes);
+    },
+  );
 
   it('retains a newer same-order rearrangement baseline and independent scopes during recovery', async () => {
     let interrupted: ReturnType<typeof snapshot> | undefined;
@@ -313,79 +313,80 @@ describe('saving group membership and shelf order together', () => {
     expect(recovered.manualOrder?.['group:independent']).toEqual(['b:other']);
   });
 
-  it.each([
-    true,
-    false,
-  ])('preserves a newer explicit metadata choice on recovery (initial global sorting: %s)', async (inherit) => {
-    const initial = readBookshelves(useSettingsStore.getState().settings);
-    await saveBookshelfDraft(
-      env,
-      initial,
-      initial.map((s) => (s.id === 'default' ? { ...s, useGlobalSort: inherit } : s)),
-    );
-    const before = readBookshelves(useSettingsStore.getState().settings);
-    const originalShelf = before.find((s) => s.id === 'default')!;
-    const custom = before.map((s) =>
-      s.id === 'default'
-        ? {
-            ...s,
-            useGlobalSort: false,
-            customSortFallback: s.sort,
-            sort: {
-              by: 'custom' as const,
-              ascending: true,
-              thenBy: 'none' as const,
-              thenAscending: true,
-            },
-            manualOrder: { 'group:A/B': [], 'group:B': ['b:one'] },
-          }
-        : s,
-    );
-    const originalStamp =
-      useSettingsStore.getState().settings.bookshelves!.rows['default']?.fields_jsonb['definition']
-        ?.t;
-    let interrupted: ReturnType<typeof snapshot> | undefined;
-    save.mockImplementationOnce(async () => {
-      interrupted = snapshot();
-      throw new Error('process terminated');
-    });
-    await expect(saveBookshelfGroupChanges(env, before, custom, [changed])).rejects.toThrow(
-      'process terminated',
-    );
-    restart(interrupted!);
-    if (!inherit)
-      expect(
-        useSettingsStore.getState().settings.bookshelves!.rows['default']!.fields_jsonb[
-          'definition'
-        ]!.t,
-      ).toBe(originalStamp);
-    const current = readBookshelves(useSettingsStore.getState().settings);
-    await saveBookshelfDraft(
-      env,
-      current,
-      current.map((s) =>
+  it.each([true, false])(
+    'preserves a newer explicit metadata choice on recovery (initial global sorting: %s)',
+    async (inherit) => {
+      const initial = readBookshelves(useSettingsStore.getState().settings);
+      await saveBookshelfDraft(
+        env,
+        initial,
+        initial.map((s) => (s.id === 'default' ? { ...s, useGlobalSort: inherit } : s)),
+      );
+      const before = readBookshelves(useSettingsStore.getState().settings);
+      const originalShelf = before.find((s) => s.id === 'default')!;
+      const custom = before.map((s) =>
         s.id === 'default'
           ? {
               ...s,
-              sort: originalShelf.sort,
-              useGlobalSort: originalShelf.useGlobalSort,
-              customSortFallback: originalShelf.customSortFallback,
+              useGlobalSort: false,
+              customSortFallback: s.sort,
+              sort: {
+                by: 'custom' as const,
+                ascending: true,
+                thenBy: 'none' as const,
+                thenAscending: true,
+              },
+              manualOrder: { 'group:A/B': [], 'group:B': ['b:one'] },
             }
           : s,
-      ),
-    );
-    const explicit = readBookshelves(useSettingsStore.getState().settings).find(
-      (s) => s.id === 'default',
-    )!;
-    expect(explicit.sort.by).not.toBe('custom');
-    const recovered = await recoverBookshelfGroupChanges(env, [original]);
-    const shelf = readBookshelves(useSettingsStore.getState().settings).find(
-      (s) => s.id === 'default',
-    )!;
-    expect(shelf.sort).toEqual(explicit.sort);
-    expect(shelf.useGlobalSort).toBe(explicit.useGlobalSort);
-    expect(recovered[0]?.groupName).toBe('B');
-  });
+      );
+      const originalStamp =
+        useSettingsStore.getState().settings.bookshelves!.rows['default']?.fields_jsonb[
+          'definition'
+        ]?.t;
+      let interrupted: ReturnType<typeof snapshot> | undefined;
+      save.mockImplementationOnce(async () => {
+        interrupted = snapshot();
+        throw new Error('process terminated');
+      });
+      await expect(saveBookshelfGroupChanges(env, before, custom, [changed])).rejects.toThrow(
+        'process terminated',
+      );
+      restart(interrupted!);
+      if (!inherit)
+        expect(
+          useSettingsStore.getState().settings.bookshelves!.rows['default']!.fields_jsonb[
+            'definition'
+          ]!.t,
+        ).toBe(originalStamp);
+      const current = readBookshelves(useSettingsStore.getState().settings);
+      await saveBookshelfDraft(
+        env,
+        current,
+        current.map((s) =>
+          s.id === 'default'
+            ? {
+                ...s,
+                sort: originalShelf.sort,
+                useGlobalSort: originalShelf.useGlobalSort,
+                customSortFallback: originalShelf.customSortFallback,
+              }
+            : s,
+        ),
+      );
+      const explicit = readBookshelves(useSettingsStore.getState().settings).find(
+        (s) => s.id === 'default',
+      )!;
+      expect(explicit.sort.by).not.toBe('custom');
+      const recovered = await recoverBookshelfGroupChanges(env, [original]);
+      const shelf = readBookshelves(useSettingsStore.getState().settings).find(
+        (s) => s.id === 'default',
+      )!;
+      expect(shelf.sort).toEqual(explicit.sort);
+      expect(shelf.useGlobalSort).toBe(explicit.useGlobalSort);
+      expect(recovered[0]?.groupName).toBe('B');
+    },
+  );
 
   it('does not roll back a newer Custom choice after a metadata round trip', async () => {
     const custom = base.map((s) =>

@@ -40,18 +40,17 @@ it.each([
   expect(titleOf(renderHeader(tab))).toBe(title);
 });
 
-it.each([
-  'ai',
-  'dictionary',
-  'xray',
-] as const)("shows the %s tab's own icon in the header", (tab) => {
-  const header = renderHeader(tab);
-  const { container } = render(<NotebookTabNavigation activeTab={tab} onTabChange={vi.fn()} />);
-  const tabIcon = container.querySelector('[aria-pressed="true"] svg')?.innerHTML;
+it.each(['ai', 'dictionary', 'xray'] as const)(
+  "shows the %s tab's own icon in the header",
+  (tab) => {
+    const header = renderHeader(tab);
+    const { container } = render(<NotebookTabNavigation activeTab={tab} onTabChange={vi.fn()} />);
+    const tabIcon = container.querySelector('[aria-pressed="true"] svg')?.innerHTML;
 
-  expect(tabIcon).toBeTruthy();
-  expect(titleIconOf(header)).toBe(tabIcon);
-});
+    expect(tabIcon).toBeTruthy();
+    expect(titleIconOf(header)).toBe(tabIcon);
+  },
+);
 
 it('keeps the quill icon for the Notebook', () => {
   const quill = render(<RiQuillPenLine />).container.querySelector('svg')?.innerHTML;

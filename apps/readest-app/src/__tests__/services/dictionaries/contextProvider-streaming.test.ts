@@ -97,34 +97,34 @@ describe('context dictionary card when the stream ends early (#7861)', () => {
       end: () => vi.advanceTimersByTimeAsync(60_001),
       reason: 'This operation was aborted',
     },
-  ])('keeps the partial entry when the stream $ending, marked incomplete and not cached', async ({
-    end,
-    reason,
-  }) => {
-    const stream = serveStream();
-    const container = document.createElement('div');
-    const pending = lookup(container);
-    await settle();
-    stream.send('{"headword":"bank","definition":"the land beside a river",');
-    stream.send('"explanation":"Here it is the river');
-    await settle();
-    await end(stream);
+  ])(
+    'keeps the partial entry when the stream $ending, marked incomplete and not cached',
+    async ({ end, reason }) => {
+      const stream = serveStream();
+      const container = document.createElement('div');
+      const pending = lookup(container);
+      await settle();
+      stream.send('{"headword":"bank","definition":"the land beside a river",');
+      stream.send('"explanation":"Here it is the river');
+      await settle();
+      await end(stream);
 
-    expect((await pending).ok).toBe(true);
-    expect(container.querySelector('h1')?.textContent).toBe('bank');
-    expect(container.textContent).toContain('the land beside a river');
-    expect(container.textContent).toContain('Here it is the river');
-    expect(container.lastElementChild?.textContent).toBe(`The answer is incomplete: ${reason}`);
-    expect(container.textContent).not.toContain('Context Dictionary failed');
+      expect((await pending).ok).toBe(true);
+      expect(container.querySelector('h1')?.textContent).toBe('bank');
+      expect(container.textContent).toContain('the land beside a river');
+      expect(container.textContent).toContain('Here it is the river');
+      expect(container.lastElementChild?.textContent).toBe(`The answer is incomplete: ${reason}`);
+      expect(container.textContent).not.toContain('Context Dictionary failed');
 
-    const retry = serveStream();
-    const again = lookup(document.createElement('div'));
-    await settle();
-    retry.send('{"definition":"the land beside a river"}', 'stop');
-    retry.cut();
-    await again;
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
+      const retry = serveStream();
+      const again = lookup(document.createElement('div'));
+      await settle();
+      retry.send('{"definition":"the land beside a river"}', 'stop');
+      retry.cut();
+      await again;
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it('keeps the Markdown a custom prompt streamed before the stream closed', async () => {
     useCustomDictionaryStore.getState().setContextOptions({

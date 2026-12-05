@@ -169,12 +169,15 @@ describe('CachedImage on the web', () => {
     [true, 'https://node.readest.com/api/opds/proxy?url=x&stream=true', 'anonymous'],
     [true, 'blob:https://web.readest.com/1', null],
     [false, 'https://standardebooks.org/ebooks/a/b/downloads/cover.jpg', null],
-  ])('requests a cover in CORS mode only where the page is cross-origin isolated (web=%s, %s)', async (web, url, expected) => {
-    // web.readest.com sends COEP: require-corp, which blocks a no-cors image
-    // from another origin unless it carries CORP; a CORS request passes.
-    vi.mocked(isWebAppPlatform).mockReturnValue(web);
-    renderImage(async () => url);
-    await waitFor(() => expect(screen.getByRole('img').getAttribute('src')).toBe(url));
-    expect(screen.getByRole('img').getAttribute('crossorigin')).toBe(expected);
-  });
+  ])(
+    'requests a cover in CORS mode only where the page is cross-origin isolated (web=%s, %s)',
+    async (web, url, expected) => {
+      // web.readest.com sends COEP: require-corp, which blocks a no-cors image
+      // from another origin unless it carries CORP; a CORS request passes.
+      vi.mocked(isWebAppPlatform).mockReturnValue(web);
+      renderImage(async () => url);
+      await waitFor(() => expect(screen.getByRole('img').getAttribute('src')).toBe(url));
+      expect(screen.getByRole('img').getAttribute('crossorigin')).toBe(expected);
+    },
+  );
 });

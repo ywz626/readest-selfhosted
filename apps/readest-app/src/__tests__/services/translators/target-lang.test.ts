@@ -38,14 +38,12 @@ describe('resolveTargetLang', () => {
   });
 
   // The caller then falls back to the system language.
-  it.each([
-    [undefined],
-    ['und'],
-    ['xx-invalid'],
-    [[]],
-  ])('is empty for Book Language when the book declares %j', (language) => {
-    expect(resolveTargetLang(BOOK_LANGUAGE, book(language))).toBe('');
-  });
+  it.each([[undefined], ['und'], ['xx-invalid'], [[]]])(
+    'is empty for Book Language when the book declares %j',
+    (language) => {
+      expect(resolveTargetLang(BOOK_LANGUAGE, book(language))).toBe('');
+    },
+  );
 
   it('is empty for Book Language without a book', () => {
     expect(resolveTargetLang(BOOK_LANGUAGE, undefined)).toBe('');

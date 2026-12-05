@@ -31,19 +31,19 @@ describe('OPDS proxy trusted private hosts (#7105)', () => {
     vi.stubEnv('READEST_TRUSTED_PRIVATE_HOSTS', '');
   });
 
-  it.each([
-    GET,
-    HEAD,
-  ])('allows an explicitly trusted LAN hostname at runtime (%s)', async (handle) => {
-    vi.stubEnv('READEST_TRUSTED_PRIVATE_HOSTS', ' books.home.arpa, CALIBRE.LAN. ');
-    fetchSpy.mockResolvedValueOnce(new Response(null));
+  it.each([GET, HEAD])(
+    'allows an explicitly trusted LAN hostname at runtime (%s)',
+    async (handle) => {
+      vi.stubEnv('READEST_TRUSTED_PRIVATE_HOSTS', ' books.home.arpa, CALIBRE.LAN. ');
+      fetchSpy.mockResolvedValueOnce(new Response(null));
 
-    const res = await handle(proxyReq('http://calibre.lan:8083/opds'));
+      const res = await handle(proxyReq('http://calibre.lan:8083/opds'));
 
-    expect(res.status).toBe(200);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
-  });
+      expect(res.status).toBe(200);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+    },
+  );
 
   it.each([
     ['[fd00:0:0:0:0:0:0:1]', '[fd00::1]'],

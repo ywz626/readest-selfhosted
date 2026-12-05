@@ -281,53 +281,56 @@ describe('Paginator multi-view architecture (browser)', () => {
       }
     });
 
-    it.each([
-      'before paint',
-      'during paint',
-    ])('reaches capture readiness after a preview is cancelled %s', async (timing) => {
-      await setupAt(book.sections!.findIndex((s) => s.linear !== 'no'));
-      await paginator.next();
-      await waitForFillComplete(paginator);
-      const previewPage = paginator.previewPage!.bind(paginator);
-      const cancelledCapture = vi.fn();
-      const previewSpy = vi
-        .spyOn(paginator, 'previewPage')
-        .mockImplementationOnce((forward, read, signal) => {
-          if (timing === 'before paint') return Promise.resolve(null);
-          const position = paginator.containerPosition;
-          const preview = previewPage(
-            forward,
-            () => {
-              cancelledCapture();
-              return read();
-            },
-            signal,
-          );
-          expect(paginator.containerPosition).not.toBe(position);
-          requestAnimationFrame(() => paginator.render!());
-          return preview;
-        });
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let paused: Awaited<ReturnType<typeof startPausedPreview>> | null = null;
-      try {
-        paused = await Promise.race([
-          startPausedPreview(paginator),
-          new Promise<null>((resolve) => {
-            timer = setTimeout(() => resolve(null), 4000);
-          }),
-        ]);
-        expect(paused, 'cancelled preview must not leave capture readiness pending').not.toBeNull();
-        expect(cancelledCapture).not.toHaveBeenCalled();
-        expect(previewSpy.mock.calls.length).toBeGreaterThan(1);
-        paused!.complete();
-        await expect(paused!.preview).resolves.not.toBeNull();
-      } finally {
-        clearTimeout(timer);
-        paused?.complete();
-        await paused?.preview;
-        previewSpy.mockRestore();
-      }
-    });
+    it.each(['before paint', 'during paint'])(
+      'reaches capture readiness after a preview is cancelled %s',
+      async (timing) => {
+        await setupAt(book.sections!.findIndex((s) => s.linear !== 'no'));
+        await paginator.next();
+        await waitForFillComplete(paginator);
+        const previewPage = paginator.previewPage!.bind(paginator);
+        const cancelledCapture = vi.fn();
+        const previewSpy = vi
+          .spyOn(paginator, 'previewPage')
+          .mockImplementationOnce((forward, read, signal) => {
+            if (timing === 'before paint') return Promise.resolve(null);
+            const position = paginator.containerPosition;
+            const preview = previewPage(
+              forward,
+              () => {
+                cancelledCapture();
+                return read();
+              },
+              signal,
+            );
+            expect(paginator.containerPosition).not.toBe(position);
+            requestAnimationFrame(() => paginator.render!());
+            return preview;
+          });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let paused: Awaited<ReturnType<typeof startPausedPreview>> | null = null;
+        try {
+          paused = await Promise.race([
+            startPausedPreview(paginator),
+            new Promise<null>((resolve) => {
+              timer = setTimeout(() => resolve(null), 4000);
+            }),
+          ]);
+          expect(
+            paused,
+            'cancelled preview must not leave capture readiness pending',
+          ).not.toBeNull();
+          expect(cancelledCapture).not.toHaveBeenCalled();
+          expect(previewSpy.mock.calls.length).toBeGreaterThan(1);
+          paused!.complete();
+          await expect(paused!.preview).resolves.not.toBeNull();
+        } finally {
+          clearTimeout(timer);
+          paused?.complete();
+          await paused?.preview;
+          previewSpy.mockRestore();
+        }
+      },
+    );
 
     it('does not overwrite a resize reanchor when the old snapshot completes', async () => {
       await setupAt(book.sections!.findIndex((s) => s.linear !== 'no'));
@@ -835,70 +838,72 @@ describe('FoliateView CFI navigation (browser)', () => {
   // A native page turn paints the adjacent page under its cover to capture it,
   // with the header and footer over it (#8068). The preview names that page's
   // location, so they can show it: it must be the location the turn reaches.
-  it.each([
-    360, 800,
-  ])('previews the location a turn then reaches, within and across sections (%ipx)', async (width) => {
-    view = createView();
-    view.style.width = `${width}px`;
-    await view.open(book);
-    const start = book.sections!.findIndex((s) => s.linear !== 'no' && s.size > 10000);
-    const stabilized = new Promise<void>((resolve) => {
-      view.renderer.addEventListener('stabilized', () => resolve(), { once: true });
-    });
-    await view.goTo(start);
-    await stabilized;
-
-    const previewThenTurn = async (forward: boolean) => {
-      // The next section has to be loaded beside this one to be previewed.
-      await vi.waitUntil(() => view.renderer.getPageTurnKey?.(forward ? 1 : -1), {
-        timeout: 5000,
+  it.each([360, 800])(
+    'previews the location a turn then reaches, within and across sections (%ipx)',
+    async (width) => {
+      view = createView();
+      view.style.width = `${width}px`;
+      await view.open(book);
+      const start = book.sections!.findIndex((s) => s.linear !== 'no' && s.size > 10000);
+      const stabilized = new Promise<void>((resolve) => {
+        view.renderer.addEventListener('stabilized', () => resolve(), { once: true });
       });
-      let previews: unknown[] = [];
-      const onPreview = (e: Event) => previews.push((e as CustomEvent).detail);
-      view.addEventListener('preview', onPreview);
-      // A resize can cancel a preview during its paint frames: try again.
-      await vi.waitUntil(
-        async () => {
-          previews = [];
-          return (await view.renderer.previewPage!(forward, async () => 'captured')) !== null;
-        },
-        { timeout: 3000, interval: 20 },
-      );
-      view.removeEventListener('preview', onPreview);
-      expect(previews).toHaveLength(2);
-      expect(previews[1]).toBeNull();
-      const preview = previews[0] as Record<string, unknown>;
+      await view.goTo(start);
+      await stabilized;
 
-      const relocates: Record<string, unknown>[] = [];
-      const onRelocate = (e: Event) => relocates.push((e as CustomEvent).detail);
-      view.addEventListener('relocate', onRelocate);
-      await (forward ? view.next() : view.prev());
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      view.removeEventListener('relocate', onRelocate);
-      const relocated = relocates.at(-1)!;
-      expect(preview).toMatchObject({
-        cfi: relocated['cfi'],
-        fraction: relocated['fraction'],
-        section: relocated['section'],
-        location: relocated['location'],
-        time: relocated['time'],
-        tocItem: relocated['tocItem'],
-        pageItem: relocated['pageItem'],
-        page: view.renderer.page,
-        pages: view.renderer.pages,
-        atEnd: view.renderer.atEnd,
-      });
-      return (relocated['section'] as { current: number }).current;
-    };
+      const previewThenTurn = async (forward: boolean) => {
+        // The next section has to be loaded beside this one to be previewed.
+        await vi.waitUntil(() => view.renderer.getPageTurnKey?.(forward ? 1 : -1), {
+          timeout: 5000,
+        });
+        let previews: unknown[] = [];
+        const onPreview = (e: Event) => previews.push((e as CustomEvent).detail);
+        view.addEventListener('preview', onPreview);
+        // A resize can cancel a preview during its paint frames: try again.
+        await vi.waitUntil(
+          async () => {
+            previews = [];
+            return (await view.renderer.previewPage!(forward, async () => 'captured')) !== null;
+          },
+          { timeout: 3000, interval: 20 },
+        );
+        view.removeEventListener('preview', onPreview);
+        expect(previews).toHaveLength(2);
+        expect(previews[1]).toBeNull();
+        const preview = previews[0] as Record<string, unknown>;
 
-    // Within the section both ways, then on into the next one.
-    expect(await previewThenTurn(true)).toBe(start);
-    expect(await previewThenTurn(false)).toBe(start);
-    let section = start;
-    for (let turns = 0; section === start; turns++) {
-      expect(turns).toBeLessThan(40);
-      section = await previewThenTurn(true);
-    }
-    expect(section).toBeGreaterThan(start);
-  }, 30000);
+        const relocates: Record<string, unknown>[] = [];
+        const onRelocate = (e: Event) => relocates.push((e as CustomEvent).detail);
+        view.addEventListener('relocate', onRelocate);
+        await (forward ? view.next() : view.prev());
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        view.removeEventListener('relocate', onRelocate);
+        const relocated = relocates.at(-1)!;
+        expect(preview).toMatchObject({
+          cfi: relocated['cfi'],
+          fraction: relocated['fraction'],
+          section: relocated['section'],
+          location: relocated['location'],
+          time: relocated['time'],
+          tocItem: relocated['tocItem'],
+          pageItem: relocated['pageItem'],
+          page: view.renderer.page,
+          pages: view.renderer.pages,
+          atEnd: view.renderer.atEnd,
+        });
+        return (relocated['section'] as { current: number }).current;
+      };
+
+      // Within the section both ways, then on into the next one.
+      expect(await previewThenTurn(true)).toBe(start);
+      expect(await previewThenTurn(false)).toBe(start);
+      let section = start;
+      for (let turns = 0; section === start; turns++) {
+        expect(turns).toBeLessThan(40);
+        section = await previewThenTurn(true);
+      }
+      expect(section).toBeGreaterThan(start);
+    },
+    30000,
+  );
 });

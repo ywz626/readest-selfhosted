@@ -12,46 +12,46 @@ import {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('reading calendar data', () => {
-  it.each([
-    'Asia/Kathmandu',
-    'America/Los_Angeles',
-  ])('keeps local month boundaries and book identity in %s', async (timezone) => {
-    vi.stubEnv('TZ', timezone);
-    const db = await NodeDatabaseService.open(':memory:');
-    await migrate(db, getMigrations('statistics'));
-    const stats = StatisticsDb.from(db);
-    try {
-      const a = await stats.upsertBook({ bookMd5: 'a', title: 'Same title', authors: 'A' });
-      const b = await stats.upsertBook({ bookMd5: 'b', title: 'Same title', authors: 'B' });
-      const insert = (id: number, date: string, duration: number) =>
-        stats.insertPageEvent(id, {
-          page: 1,
-          totalPages: 10,
-          startTime: new Date(date).getTime() / 1000,
-          duration,
-        });
-      await insert(a, '2026-10-31T23:59:00', 10);
-      await insert(a, '2026-11-01T00:00:00', 60);
-      await insert(a, '2026-11-01T00:05:00', 120);
-      await insert(b, '2026-11-01T23:59:00', 300);
-      await insert(a, '2026-11-02T00:00:00', 20);
-      await insert(b, '2026-11-03T12:00:00', 0);
-      await insert(a, '2026-12-01T00:00:00', 30);
-      const quarters = await stats.getBookQuarterHourDurations(
-        new Date('2026-11-01T00:00:00').getTime() / 1000,
-        new Date('2026-12-01T00:00:00').getTime() / 1000,
-      );
-      const days = getDailyBookReadings(quarters);
-      expect([...days.keys()]).toEqual(['2026-11-01', '2026-11-02']);
-      expect(days.get('2026-11-01')).toEqual([
-        { bookMd5: 'b', title: 'Same title', authors: 'B', seconds: 300 },
-        { bookMd5: 'a', title: 'Same title', authors: 'A', seconds: 180 },
-      ]);
-      expect(days.get('2026-11-02')?.[0]?.seconds).toBe(20);
-    } finally {
-      await stats.close();
-    }
-  });
+  it.each(['Asia/Kathmandu', 'America/Los_Angeles'])(
+    'keeps local month boundaries and book identity in %s',
+    async (timezone) => {
+      vi.stubEnv('TZ', timezone);
+      const db = await NodeDatabaseService.open(':memory:');
+      await migrate(db, getMigrations('statistics'));
+      const stats = StatisticsDb.from(db);
+      try {
+        const a = await stats.upsertBook({ bookMd5: 'a', title: 'Same title', authors: 'A' });
+        const b = await stats.upsertBook({ bookMd5: 'b', title: 'Same title', authors: 'B' });
+        const insert = (id: number, date: string, duration: number) =>
+          stats.insertPageEvent(id, {
+            page: 1,
+            totalPages: 10,
+            startTime: new Date(date).getTime() / 1000,
+            duration,
+          });
+        await insert(a, '2026-10-31T23:59:00', 10);
+        await insert(a, '2026-11-01T00:00:00', 60);
+        await insert(a, '2026-11-01T00:05:00', 120);
+        await insert(b, '2026-11-01T23:59:00', 300);
+        await insert(a, '2026-11-02T00:00:00', 20);
+        await insert(b, '2026-11-03T12:00:00', 0);
+        await insert(a, '2026-12-01T00:00:00', 30);
+        const quarters = await stats.getBookQuarterHourDurations(
+          new Date('2026-11-01T00:00:00').getTime() / 1000,
+          new Date('2026-12-01T00:00:00').getTime() / 1000,
+        );
+        const days = getDailyBookReadings(quarters);
+        expect([...days.keys()]).toEqual(['2026-11-01', '2026-11-02']);
+        expect(days.get('2026-11-01')).toEqual([
+          { bookMd5: 'b', title: 'Same title', authors: 'B', seconds: 300 },
+          { bookMd5: 'a', title: 'Same title', authors: 'A', seconds: 180 },
+        ]);
+        expect(days.get('2026-11-02')?.[0]?.seconds).toBe(20);
+      } finally {
+        await stats.close();
+      }
+    },
+  );
 
   it('returns no books for an empty month', async () => {
     const db = await NodeDatabaseService.open(':memory:');

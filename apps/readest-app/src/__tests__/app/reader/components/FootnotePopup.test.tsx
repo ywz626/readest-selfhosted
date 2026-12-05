@@ -935,35 +935,32 @@ describe('FootnotePopup jump to location', () => {
       hoisted.onLinkClick.current = null;
     });
 
-    it.each([
-      'footnote-ref',
-      'noteref',
-      'duokan-footnote',
-      'footnote-link',
-      'footnote',
-    ])('sets detail.follow = true for links with class %s', async (cls) => {
-      await renderPopup();
-      const anchor = document.createElement('a');
-      anchor.setAttribute('href', HREF);
-      anchor.classList.add(cls);
-      document.body.appendChild(anchor);
+    it.each(['footnote-ref', 'noteref', 'duokan-footnote', 'footnote-link', 'footnote'])(
+      'sets detail.follow = true for links with class %s',
+      async (cls) => {
+        await renderPopup();
+        const anchor = document.createElement('a');
+        anchor.setAttribute('href', HREF);
+        anchor.classList.add(cls);
+        document.body.appendChild(anchor);
 
-      const event = new CustomEvent('link', {
-        detail: { a: anchor, href: HREF },
-        cancelable: true,
-      });
+        const event = new CustomEvent('link', {
+          detail: { a: anchor, href: HREF },
+          cancelable: true,
+        });
 
-      await act(async () => {
-        hoisted.onLinkClick.current?.(event);
-      });
+        await act(async () => {
+          hoisted.onLinkClick.current?.(event);
+        });
 
-      const handler = hoisted.handlers.at(-1)!;
-      expect(handler.handle).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          detail: expect.objectContaining({ follow: true }),
-        }),
-      );
-    });
+        const handler = hoisted.handlers.at(-1)!;
+        expect(handler.handle).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            detail: expect.objectContaining({ follow: true }),
+          }),
+        );
+      },
+    );
   });
 });

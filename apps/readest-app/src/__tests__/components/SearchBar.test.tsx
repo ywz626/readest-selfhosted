@@ -242,17 +242,17 @@ describe('SearchBar', () => {
 
   // The saved results belong to the open view, which keeps showing the file it
   // opened, so a book read from its own path or a URL reuses them too.
-  it.each([
-    [{ filePath: '/library/alice.epub' }],
-    [{ url: 'https://example.com/alice.epub' }],
-  ])('reuses completed results for a book opened from %o', async (bookLink) => {
-    mocks.bookLink = bookLink;
-    const bar = await renderBar();
-    bar.unmount();
-    await renderBar();
+  it.each([[{ filePath: '/library/alice.epub' }], [{ url: 'https://example.com/alice.epub' }]])(
+    'reuses completed results for a book opened from %o',
+    async (bookLink) => {
+      mocks.bookLink = bookLink;
+      const bar = await renderBar();
+      bar.unmount();
+      await renderBar();
 
-    expect(mocks.searchLibraryBooks).toHaveBeenCalledTimes(1);
-  });
+      expect(mocks.searchLibraryBooks).toHaveBeenCalledTimes(1);
+    },
+  );
 
   // Parallel read: one SearchBar serves both books. Switching the sidebar back
   // to a book whose results are reused must still stop the other book's search.

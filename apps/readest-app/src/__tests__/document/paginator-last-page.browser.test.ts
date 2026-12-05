@@ -137,18 +137,19 @@ describe('paginator last page of the book (browser)', () => {
     expect(x).toBeLessThan(pageWidth / 2);
   });
 
-  it.each(
-    widths,
-  )('ends on the last column when the last section starts on a right column, width %s', async (width) => {
-    // 3 + 4 columns: the second section starts beside the first one's end.
-    const el = await open({ sections: [makeSection('a', 3), makeSection('b', 4)] }, width);
-    await turnToEnd(el);
-    const pageWidth = container(el).getBoundingClientRect().width;
-    expect(el.atEnd).toBe(true);
-    const x = offsetInPage(el, 'b-last');
-    expect(x).toBeGreaterThanOrEqual(-1);
-    expect(x).toBeLessThan(pageWidth / 2);
-  });
+  it.each(widths)(
+    'ends on the last column when the last section starts on a right column, width %s',
+    async (width) => {
+      // 3 + 4 columns: the second section starts beside the first one's end.
+      const el = await open({ sections: [makeSection('a', 3), makeSection('b', 4)] }, width);
+      await turnToEnd(el);
+      const pageWidth = container(el).getBoundingClientRect().width;
+      expect(el.atEnd).toBe(true);
+      const x = offsetInPage(el, 'b-last');
+      expect(x).toBeGreaterThanOrEqual(-1);
+      expect(x).toBeLessThan(pageWidth / 2);
+    },
+  );
 
   it.each(widths)('ends on the last column of a right-to-left book at width %s', async (width) => {
     const el = await open({ dir: 'rtl', sections: [makeSection('a', 5)] }, width);

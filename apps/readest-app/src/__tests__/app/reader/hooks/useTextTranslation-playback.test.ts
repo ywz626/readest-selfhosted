@@ -74,16 +74,16 @@ afterEach(() => {
   view.remove();
 });
 
-it.each([
-  'translated',
-  'both',
-])('translates ahead of speech the page does not show when Read Aloud reads %s text', async (mode) => {
-  const hook = renderWith(mode);
-  const [section] = loadSections(Array.from({ length: 10 }, (_, i) => `Paragraph ${i + 1}`));
-  speak(section![0]!);
-  await waitFor(() => expect(translation(section![5]!)).toBe('Перевод: Paragraph 6'));
-  hook.unmount();
-});
+it.each(['translated', 'both'])(
+  'translates ahead of speech the page does not show when Read Aloud reads %s text',
+  async (mode) => {
+    const hook = renderWith(mode);
+    const [section] = loadSections(Array.from({ length: 10 }, (_, i) => `Paragraph ${i + 1}`));
+    speak(section![0]!);
+    await waitFor(() => expect(translation(section![5]!)).toBe('Перевод: Paragraph 6'));
+    hook.unmount();
+  },
+);
 
 it('leaves the page alone when Read Aloud reads only the source text', async () => {
   const hook = renderWith('source');

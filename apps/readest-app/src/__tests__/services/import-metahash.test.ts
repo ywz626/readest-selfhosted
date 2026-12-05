@@ -1384,38 +1384,36 @@ describe('importBook PDF filename-aware dedup', () => {
     });
   });
 
-  it.each([
-    'windows',
-    'macos',
-    'ios',
-    'linux',
-  ] as const)('preserves synced managed-copy identity using %s path comparison', async (osPlatform) => {
-    mockPartialMD5.mockResolvedValue('pdf-hash-1');
-    setupMockPdfDoc();
-    const imported = await service.importBook(new File(['pdf'], 'Device_Manual_V2.1.PDF'), []);
-    const dbBook = transformBookToDB(imported!, 'test-user');
-    const synced = transformBookFromDB({ ...dbBook, original_filename: undefined });
-    expect(synced.originalFilename).toBeUndefined();
-    service.getFs().getPrefix.mockResolvedValue('/library/Books');
-    service.getFs().openFile.mockResolvedValue(new File(['pdf'], 'PowerPoint Presentation.pdf'));
-    setupMockPdfDoc();
-    service.osPlatform = osPlatform;
+  it.each(['windows', 'macos', 'ios', 'linux'] as const)(
+    'preserves synced managed-copy identity using %s path comparison',
+    async (osPlatform) => {
+      mockPartialMD5.mockResolvedValue('pdf-hash-1');
+      setupMockPdfDoc();
+      const imported = await service.importBook(new File(['pdf'], 'Device_Manual_V2.1.PDF'), []);
+      const dbBook = transformBookToDB(imported!, 'test-user');
+      const synced = transformBookFromDB({ ...dbBook, original_filename: undefined });
+      expect(synced.originalFilename).toBeUndefined();
+      service.getFs().getPrefix.mockResolvedValue('/library/Books');
+      service.getFs().openFile.mockResolvedValue(new File(['pdf'], 'PowerPoint Presentation.pdf'));
+      setupMockPdfDoc();
+      service.osPlatform = osPlatform;
 
-    const reimported = await service.importBook(
-      osPlatform === 'linux'
-        ? '/library/Books/pdf-hash-1/PowerPoint Presentation.pdf'
-        : '/LIBRARY/BOOKS/pdf-hash-1/POWERPOINT PRESENTATION.PDF',
-      [synced],
-    );
+      const reimported = await service.importBook(
+        osPlatform === 'linux'
+          ? '/library/Books/pdf-hash-1/PowerPoint Presentation.pdf'
+          : '/LIBRARY/BOOKS/pdf-hash-1/POWERPOINT PRESENTATION.PDF',
+        [synced],
+      );
 
-    expect(reimported).toBe(synced);
-    expect(reimported).toMatchObject({
-      title: 'Device_Manual_V2.1',
-      metaHash: imported!.metaHash,
-      sourceTitle: PDF_METADATA.title,
-    });
-    expect(reimported!.originalFilename).toBeUndefined();
-  });
+      expect(reimported).toBe(synced);
+      expect(reimported).toMatchObject({
+        title: 'Device_Manual_V2.1',
+        metaHash: imported!.metaHash,
+        sourceTitle: PDF_METADATA.title,
+      });
+      expect(reimported!.originalFilename).toBeUndefined();
+    },
+  );
 
   it.each([
     ['EPUB', 'novel.epub'],
@@ -1424,17 +1422,20 @@ describe('importBook PDF filename-aware dedup', () => {
     ['FB2', 'novel.fb2'],
     ['MD', 'notes.md'],
     ['HTML', 'article.html'],
-  ] as const)('saves the original basename for %s without replacing its metadata title', async (format, name) => {
-    mockPartialMD5.mockResolvedValue('book-hash');
-    mockOpen.mockResolvedValue({
-      format,
-      book: { metadata: { ...TEST_METADATA }, getCover: vi.fn().mockResolvedValue(null) },
-    });
+  ] as const)(
+    'saves the original basename for %s without replacing its metadata title',
+    async (format, name) => {
+      mockPartialMD5.mockResolvedValue('book-hash');
+      mockOpen.mockResolvedValue({
+        format,
+        book: { metadata: { ...TEST_METADATA }, getCover: vi.fn().mockResolvedValue(null) },
+      });
 
-    const book = await service.importBook(new File(['book'], name), []);
+      const book = await service.importBook(new File(['book'], name), []);
 
-    expect(book).toMatchObject({ originalFilename: name, title: TEST_METADATA.title });
-  });
+      expect(book).toMatchObject({ originalFilename: name, title: TEST_METADATA.title });
+    },
+  );
 
   it.each([
     ['/home/reader/manuals/安全 Manual.v2.pdf', '安全 Manual.v2.pdf'],
@@ -1449,49 +1450,49 @@ describe('importBook PDF filename-aware dedup', () => {
     expect(book).toMatchObject({ originalFilename: name, title: name.replace(/\.pdf$/, '') });
   });
 
-  it.each([
-    'file',
-    'path',
-  ] as const)('keeps PDFs with question marks distinct when importing a %s', async (source) => {
-    const books: Book[] = [];
-    for (const revision of [1, 2]) {
-      const name = `manual?rev${revision}.pdf`;
-      mockPartialMD5.mockResolvedValue(`pdf-revision-${revision}`);
-      setupMockPdfDoc();
-      service.getFs().openFile.mockResolvedValue(new File(['pdf'], name));
-      const book = await service.importBook(
-        source === 'file' ? new File([`revision ${revision}`], name) : `/library/${name}`,
-        books,
-      );
-      expect(book).toMatchObject({
-        originalFilename: name,
-        title: `manual?rev${revision}`,
-        metaHash: getMetadataHash(PDF_METADATA, `manual?rev${revision}`),
-      });
-    }
-    expect(books.filter((book) => !book.deletedAt)).toHaveLength(2);
-  });
+  it.each(['file', 'path'] as const)(
+    'keeps PDFs with question marks distinct when importing a %s',
+    async (source) => {
+      const books: Book[] = [];
+      for (const revision of [1, 2]) {
+        const name = `manual?rev${revision}.pdf`;
+        mockPartialMD5.mockResolvedValue(`pdf-revision-${revision}`);
+        setupMockPdfDoc();
+        service.getFs().openFile.mockResolvedValue(new File(['pdf'], name));
+        const book = await service.importBook(
+          source === 'file' ? new File([`revision ${revision}`], name) : `/library/${name}`,
+          books,
+        );
+        expect(book).toMatchObject({
+          originalFilename: name,
+          title: `manual?rev${revision}`,
+          metaHash: getMetadataHash(PDF_METADATA, `manual?rev${revision}`),
+        });
+      }
+      expect(books.filter((book) => !book.deletedAt)).toHaveLength(2);
+    },
+  );
 
-  it.each([
-    'file',
-    'path',
-  ] as const)('preserves literal POSIX backslashes when importing a %s', async (source) => {
-    for (const edition of ['first', 'second']) {
-      const name = `${edition}\\chapter.pdf`;
-      mockPartialMD5.mockResolvedValue(`pdf-${edition}`);
-      setupMockPdfDoc();
-      service.getFs().openFile.mockResolvedValue(new File(['pdf'], name));
-      const book = await service.importBook(
-        source === 'file' ? new File([edition], name) : `/library/${name}`,
-        [],
-      );
-      expect(book).toMatchObject({
-        originalFilename: name,
-        title: `${edition}\\chapter`,
-        metaHash: getMetadataHash(PDF_METADATA, 'chapter'),
-      });
-    }
-  });
+  it.each(['file', 'path'] as const)(
+    'preserves literal POSIX backslashes when importing a %s',
+    async (source) => {
+      for (const edition of ['first', 'second']) {
+        const name = `${edition}\\chapter.pdf`;
+        mockPartialMD5.mockResolvedValue(`pdf-${edition}`);
+        setupMockPdfDoc();
+        service.getFs().openFile.mockResolvedValue(new File(['pdf'], name));
+        const book = await service.importBook(
+          source === 'file' ? new File([edition], name) : `/library/${name}`,
+          [],
+        );
+        expect(book).toMatchObject({
+          originalFilename: name,
+          title: `${edition}\\chapter`,
+          metaHash: getMetadataHash(PDF_METADATA, 'chapter'),
+        });
+      }
+    },
+  );
 
   it.each([
     ['https://example.com/manual.pdf?token=abc.def', undefined, 'manual.pdf'],
@@ -1504,26 +1505,29 @@ describe('importBook PDF filename-aware dedup', () => {
     ['https://example.com/manual%FF.pdf', undefined, 'manual%FF.pdf'],
     ['https://example.com/one%5Cpart.pdf', undefined, 'one\\part.pdf'],
     ['https://example.com/two%5Cpart.pdf', undefined, 'two\\part.pdf'],
-  ])('uses a clean URL fallback for %s while preserving resolved filename %s', async (url, resolvedFilename, name) => {
-    mockPartialMD5.mockResolvedValue('pdf-hash');
-    setupMockPdfDoc();
-    const web = new WebAppService();
-    const fetcher = vi.fn().mockResolvedValue(
-      new Response(null, {
-        headers: { 'content-length': '3', 'content-type': 'application/pdf' },
-      }),
-    );
-    const file = await web.fs.openFile(url, 'None', resolvedFilename, fetcher);
-    service.getFs().openFile.mockResolvedValue(file);
+  ])(
+    'uses a clean URL fallback for %s while preserving resolved filename %s',
+    async (url, resolvedFilename, name) => {
+      mockPartialMD5.mockResolvedValue('pdf-hash');
+      setupMockPdfDoc();
+      const web = new WebAppService();
+      const fetcher = vi.fn().mockResolvedValue(
+        new Response(null, {
+          headers: { 'content-length': '3', 'content-type': 'application/pdf' },
+        }),
+      );
+      const file = await web.fs.openFile(url, 'None', resolvedFilename, fetcher);
+      service.getFs().openFile.mockResolvedValue(file);
 
-    const book = await service.importBook(url, []);
-    const title = name.slice(0, -4);
-    expect(book).toMatchObject({
-      originalFilename: name,
-      title,
-      metaHash: getMetadataHash(PDF_METADATA, title.replace(/\\/g, '/').split('/').pop()),
-    });
-  });
+      const book = await service.importBook(url, []);
+      const title = name.slice(0, -4);
+      expect(book).toMatchObject({
+        originalFilename: name,
+        title,
+        metaHash: getMetadataHash(PDF_METADATA, title.replace(/\\/g, '/').split('/').pop()),
+      });
+    },
+  );
 
   it('keeps decoded URL slashes in the displayed import filename', async () => {
     const web = new WebAppService();

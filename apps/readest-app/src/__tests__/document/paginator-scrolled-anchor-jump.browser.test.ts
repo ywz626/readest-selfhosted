@@ -114,14 +114,17 @@ describe('scrolled-mode jumps to an element or range anchor', () => {
   it.each([
     ['vertical-rl, continuous scroll', true, true],
     ['horizontal, continuous scroll', false, true],
-  ])('%s: a TOC jump to a fragment inside a chapter lands on it', async (_, vertical, continuous) => {
-    await open(vertical, continuous);
-    const line = await jump(4, 'mid');
-    expect(paginator.getContents().length > 1, 'neighbours mounted').toBe(continuous);
-    const distance = distanceFromViewportStart(line, vertical);
-    expect(distance, 'fragment distance from the viewport start').toBeGreaterThanOrEqual(0);
-    expect(distance, 'fragment distance from the viewport start').toBeLessThan(32);
-  });
+  ])(
+    '%s: a TOC jump to a fragment inside a chapter lands on it',
+    async (_, vertical, continuous) => {
+      await open(vertical, continuous);
+      const line = await jump(4, 'mid');
+      expect(paginator.getContents().length > 1, 'neighbours mounted').toBe(continuous);
+      const distance = distanceFromViewportStart(line, vertical);
+      expect(distance, 'fragment distance from the viewport start').toBeGreaterThanOrEqual(0);
+      expect(distance, 'fragment distance from the viewport start').toBeLessThan(32);
+    },
+  );
 
   it.each([
     ['vertical-rl, continuous scroll', true, true],
@@ -142,29 +145,32 @@ describe('scrolled-mode jumps to an element or range anchor', () => {
   it.each([
     ['vertical-rl', true],
     ['horizontal', false],
-  ])('%s: a re-render anchors to a section head that sat below the viewport start', async (_, vertical) => {
-    await open(vertical, true);
-    const head = await jump(3, 'head');
-    const { size } = paginator;
-    // Scroll back until the head sits a third of the way into the viewport.
-    // The first relocate after a jump is skipped, so nudge a few times.
-    const back = (px: number) => {
-      if (vertical) container().scrollLeft += px;
-      else container().scrollTop -= px;
-      container().dispatchEvent(new Event('scroll'));
-      return pause(350);
-    };
-    await back(0.35 * size - distanceFromViewportStart(head, vertical));
-    for (const nudge of [2, -2]) await back(nudge);
-    expect(paginator.primaryIndex, 'section at the viewport start').toBe(2);
-    expect(
-      distanceFromViewportStart(head, vertical),
-      'section head before the re-render',
-    ).toBeGreaterThan(size / 4);
-    (paginator as unknown as { render: () => void }).render();
-    await settle();
-    const distance = distanceFromViewportStart(head, vertical);
-    expect(distance, 'section head distance from the viewport start').toBeGreaterThanOrEqual(0);
-    expect(distance, 'section head distance from the viewport start').toBeLessThan(32);
-  });
+  ])(
+    '%s: a re-render anchors to a section head that sat below the viewport start',
+    async (_, vertical) => {
+      await open(vertical, true);
+      const head = await jump(3, 'head');
+      const { size } = paginator;
+      // Scroll back until the head sits a third of the way into the viewport.
+      // The first relocate after a jump is skipped, so nudge a few times.
+      const back = (px: number) => {
+        if (vertical) container().scrollLeft += px;
+        else container().scrollTop -= px;
+        container().dispatchEvent(new Event('scroll'));
+        return pause(350);
+      };
+      await back(0.35 * size - distanceFromViewportStart(head, vertical));
+      for (const nudge of [2, -2]) await back(nudge);
+      expect(paginator.primaryIndex, 'section at the viewport start').toBe(2);
+      expect(
+        distanceFromViewportStart(head, vertical),
+        'section head before the re-render',
+      ).toBeGreaterThan(size / 4);
+      (paginator as unknown as { render: () => void }).render();
+      await settle();
+      const distance = distanceFromViewportStart(head, vertical);
+      expect(distance, 'section head distance from the viewport start').toBeGreaterThanOrEqual(0);
+      expect(distance, 'section head distance from the viewport start').toBeLessThan(32);
+    },
+  );
 });

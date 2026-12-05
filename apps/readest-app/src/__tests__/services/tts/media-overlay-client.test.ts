@@ -267,71 +267,65 @@ describe('MediaOverlayClient capabilities', () => {
     expect(createObjectURL).not.toHaveBeenCalled();
   });
 
-  test.each([
-    'opus',
-    'webm',
-    'ogg',
-    'oga',
-    'mp3',
-  ])('plays a compressed Linux %s entry through an HTML blob without staging on disk', async (extension) => {
-    [section, book] = await makeSection(par('p1', 0, 3, `chapter.${extension}`));
-    nativeInvoke.mockClear();
-    writeFile.mockClear();
-    client = new MediaOverlayClient(undefined, { isLinuxApp: true } as AppService);
-    await client.init();
-    const href = `OEBPS/chapter.${extension}`;
-    const loadBlob = vi.fn(async () => new Blob([new Uint8Array(8)]));
-    client.attachSource({
-      loadBlob,
-      getMediaSource: async () => ({ path: '/books/narrated.epub', entry: href }),
-    });
-    client.setSection(section);
-    const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
+  test.each(['opus', 'webm', 'ogg', 'oga', 'mp3'])(
+    'plays a compressed Linux %s entry through an HTML blob without staging on disk',
+    async (extension) => {
+      [section, book] = await makeSection(par('p1', 0, 3, `chapter.${extension}`));
+      nativeInvoke.mockClear();
+      writeFile.mockClear();
+      client = new MediaOverlayClient(undefined, { isLinuxApp: true } as AppService);
+      await client.init();
+      const href = `OEBPS/chapter.${extension}`;
+      const loadBlob = vi.fn(async () => new Blob([new Uint8Array(8)]));
+      client.attachSource({
+        loadBlob,
+        getMediaSource: async () => ({ path: '/books/narrated.epub', entry: href }),
+      });
+      client.setSection(section);
+      const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
 
-    expect((await iter.next()).value?.code).toBe('boundary');
-    expect(audio()?.src).toBe('blob:audio');
-    expect(createObjectURL.mock.lastCall?.[0].type).toBe(
-      extension === 'mp3' ? 'audio/mpeg' : extension === 'webm' ? 'audio/webm' : 'audio/ogg',
-    );
-    expect(loadBlob).toHaveBeenCalledWith(href);
-    expect(
-      nativeInvoke.mock.calls.some((call) => call[0] === 'plugin:native-tts|playout_control'),
-    ).toBe(false);
-    expect(writeFile).not.toHaveBeenCalled();
-    await client.shutdown();
-  });
+      expect((await iter.next()).value?.code).toBe('boundary');
+      expect(audio()?.src).toBe('blob:audio');
+      expect(createObjectURL.mock.lastCall?.[0].type).toBe(
+        extension === 'mp3' ? 'audio/mpeg' : extension === 'webm' ? 'audio/webm' : 'audio/ogg',
+      );
+      expect(loadBlob).toHaveBeenCalledWith(href);
+      expect(
+        nativeInvoke.mock.calls.some((call) => call[0] === 'plugin:native-tts|playout_control'),
+      ).toBe(false);
+      expect(writeFile).not.toHaveBeenCalled();
+      await client.shutdown();
+    },
+  );
 
-  test.each([
-    'opus',
-    'webm',
-    'ogg',
-    'oga',
-    'mp3',
-  ])('keeps a paired local Linux %s file on its HTML streaming URL', async (extension) => {
-    [section] = await makeSection(par('p1', 0, 3, `chapter.${extension}`));
-    nativeInvoke.mockClear();
-    writeFile.mockClear();
-    client = new MediaOverlayClient(undefined, { isLinuxApp: true } as AppService);
-    await client.init();
-    const loadBlob = vi.fn(async () => new Blob([new Uint8Array(8)]));
-    client.attachSource({
-      loadBlob,
-      resolvePath: async () => `/books/chapter.${extension}`,
-      resolveUrl: async () => `http://127.0.0.1:9/audio.${extension}`,
-    });
-    client.setSection(section);
-    const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
+  test.each(['opus', 'webm', 'ogg', 'oga', 'mp3'])(
+    'keeps a paired local Linux %s file on its HTML streaming URL',
+    async (extension) => {
+      [section] = await makeSection(par('p1', 0, 3, `chapter.${extension}`));
+      nativeInvoke.mockClear();
+      writeFile.mockClear();
+      client = new MediaOverlayClient(undefined, { isLinuxApp: true } as AppService);
+      await client.init();
+      const loadBlob = vi.fn(async () => new Blob([new Uint8Array(8)]));
+      client.attachSource({
+        loadBlob,
+        resolvePath: async () => `/books/chapter.${extension}`,
+        resolveUrl: async () => `http://127.0.0.1:9/audio.${extension}`,
+      });
+      client.setSection(section);
+      const iter = client.speak(section.ssmlForBlock(0)!, new AbortController().signal);
 
-    expect((await iter.next()).value?.code).toBe('boundary');
-    expect(audio()?.src).toBe(`http://127.0.0.1:9/audio.${extension}`);
-    expect(loadBlob).not.toHaveBeenCalled();
-    expect(createObjectURL).not.toHaveBeenCalled();
-    expect(
-      nativeInvoke.mock.calls.some((call) => call[0] === 'plugin:native-tts|playout_control'),
-    ).toBe(false);
-    expect(writeFile).not.toHaveBeenCalled();
-    await client.shutdown();
-  });
+      expect((await iter.next()).value?.code).toBe('boundary');
+      expect(audio()?.src).toBe(`http://127.0.0.1:9/audio.${extension}`);
+      expect(loadBlob).not.toHaveBeenCalled();
+      expect(createObjectURL).not.toHaveBeenCalled();
+      expect(
+        nativeInvoke.mock.calls.some((call) => call[0] === 'plugin:native-tts|playout_control'),
+      ).toBe(false);
+      expect(writeFile).not.toHaveBeenCalled();
+      await client.shutdown();
+    },
+  );
 
   test('keeps Linux remote paired tracks on their HTML audio clock', async () => {
     await setup();

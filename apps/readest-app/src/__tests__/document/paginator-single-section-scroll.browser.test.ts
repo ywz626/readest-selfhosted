@@ -76,23 +76,23 @@ afterEach(() => {
 });
 
 describe('single-section scrolling across chapter boundaries', () => {
-  it.each([
-    false,
-    true,
-  ])('swipes forward to the next chapter start and back to the previous chapter end (rtl=%s)', async (rtl) => {
-    await open(1, rtl);
-    end();
-    expect(swipe(300, 100).defaultPrevented).toBe(true);
-    await ready(2);
-    expect(paginator.getContents().map((c) => c.index)).toEqual([2]);
-    expect(container().scrollTop).toBeLessThanOrEqual(2);
-    swipe(100, 300);
-    await ready(1);
-    expect(paginator.getContents().map((c) => c.index)).toEqual([1]);
-    expect(container().scrollTop).toBeGreaterThanOrEqual(
-      container().scrollHeight - container().clientHeight - 2,
-    );
-  });
+  it.each([false, true])(
+    'swipes forward to the next chapter start and back to the previous chapter end (rtl=%s)',
+    async (rtl) => {
+      await open(1, rtl);
+      end();
+      expect(swipe(300, 100).defaultPrevented).toBe(true);
+      await ready(2);
+      expect(paginator.getContents().map((c) => c.index)).toEqual([2]);
+      expect(container().scrollTop).toBeLessThanOrEqual(2);
+      swipe(100, 300);
+      await ready(1);
+      expect(paginator.getContents().map((c) => c.index)).toEqual([1]);
+      expect(container().scrollTop).toBeGreaterThanOrEqual(
+        container().scrollHeight - container().clientHeight - 2,
+      );
+    },
+  );
 
   describe('with Paging Animation on', () => {
     const indices = () => paginator.getContents().map((c) => c.index);

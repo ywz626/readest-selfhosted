@@ -119,11 +119,14 @@ describe('getPopupBounds', () => {
     ['iPhone landscape', iPhoneLandscape, { left: 62, top: 0, right: 331, bottom: 831 }],
     ['Android one-sided cutout', androidCutout, { left: 48, top: 24, right: 393, bottom: 852 }],
     ['iPhone Duo inner display', duoInner, { left: 0, top: 0, right: 309, bottom: 818 }],
-  ])('shrinks the cell by the insets and shifts back by (left, top) for %s', (_name, insets, safe) => {
-    const { rect, origin } = getPopupBounds(cell, insets);
-    expect(rect).toEqual(safe);
-    expect(origin).toEqual({ x: insets.left, y: insets.top });
-  });
+  ])(
+    'shrinks the cell by the insets and shifts back by (left, top) for %s',
+    (_name, insets, safe) => {
+      const { rect, origin } = getPopupBounds(cell, insets);
+      expect(rect).toEqual(safe);
+      expect(origin).toEqual({ x: insets.left, y: insets.top });
+    },
+  );
 
   it('is the raw cell rect with no origin shift without insets (desktop, iPad)', () => {
     const { rect, origin } = getPopupBounds(cell, iPad);
@@ -175,10 +178,13 @@ describe('popup coordinates stay relative to the cell origin', () => {
   it.each([
     ['iPhone portrait', iPhonePortrait],
     ['iPhone Duo', { top: 59, right: 0, bottom: 0, left: 84 }],
-  ])('with %s insets and a target well inside the safe area, equals the no-inset result', (_name, insets) => {
-    const none = compute({ top: 0, right: 0, bottom: 0, left: 0 });
-    expect(compute(insets)).toEqual(none);
-  });
+  ])(
+    'with %s insets and a target well inside the safe area, equals the no-inset result',
+    (_name, insets) => {
+      const none = compute({ top: 0, right: 0, bottom: 0, left: 0 });
+      expect(compute(insets)).toEqual(none);
+    },
+  );
 
   it('clamps a popup away from a side status strip', () => {
     // Target near the left edge: the popup must clear the 84px strip.

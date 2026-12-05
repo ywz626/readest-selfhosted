@@ -36,14 +36,12 @@ describe('getPublishedYear', () => {
 
   // Calibre writes 0101-01-01 for a book with no date; the library sorts
   // undated books as 0001-01-01.
-  test.each([
-    undefined,
-    '',
-    '0101-01-01T00:00:00+00:00',
-    '0001-01-01',
-  ])('has no year for %s', (published) => {
-    expect(getPublishedYear(published)).toBeUndefined();
-  });
+  test.each([undefined, '', '0101-01-01T00:00:00+00:00', '0001-01-01'])(
+    'has no year for %s',
+    (published) => {
+      expect(getPublishedYear(published)).toBeUndefined();
+    },
+  );
 });
 
 describe('getTocPathLabels', () => {

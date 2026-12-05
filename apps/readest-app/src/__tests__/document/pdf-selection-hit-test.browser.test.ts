@@ -56,22 +56,23 @@ describe('PDF app handles hit test text-layer gaps', () => {
     expect(caret?.node.nodeType).toBe(Node.TEXT_NODE);
     expect(caret?.node.textContent).toBe('Beta second line');
   });
-  it.each([
-    0.4, 0.6, 1, 1.5,
-  ])('keeps both drag directions stable at iframe scale %s', async (scale) => {
-    const { doc, text } = await mount(scale);
-    for (const y of [125, 151, 175, 205, 151, 125]) {
-      const windowPoint = toWindowPoint(doc, { x: 210, y })!;
-      const local = toDocPoint(doc, windowPoint)!;
-      const range = rangeFromAnchorToPoint(doc, text, 0, local.x, local.y)!;
-      expect(range.toString()).toContain('Beta');
-      expect(range.toString().includes('Gamma')).toBe(y >= 175);
-      const selection = doc.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  });
+  it.each([0.4, 0.6, 1, 1.5])(
+    'keeps both drag directions stable at iframe scale %s',
+    async (scale) => {
+      const { doc, text } = await mount(scale);
+      for (const y of [125, 151, 175, 205, 151, 125]) {
+        const windowPoint = toWindowPoint(doc, { x: 210, y })!;
+        const local = toDocPoint(doc, windowPoint)!;
+        const range = rangeFromAnchorToPoint(doc, text, 0, local.x, local.y)!;
+        expect(range.toString()).toContain('Beta');
+        expect(range.toString().includes('Gamma')).toBe(y >= 175);
+        const selection = doc.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    },
+  );
 
   it('can move the start through a gap while the far endpoint stays anchored', async () => {
     const { doc } = await mount();

@@ -29,25 +29,25 @@ describe('Overlayer.dashedUnderline', () => {
     expect(g.getAttribute('stroke-dasharray')).toBe('2 2');
   });
 
-  it.each([
-    'horizontal-tb',
-    'vertical-rl',
-  ])('%s: each line runs along the solid underline for the same rects', (writingMode) => {
-    const options = { padding: 3, width: 2, writingMode };
-    const solid = [...Overlayer.underline(rects, options).children].map(centerOf);
-    const dashed = [...Overlayer.dashedUnderline(rects, options).querySelectorAll('line')];
-    const vertical = writingMode === 'vertical-rl';
-    expect(dashed).toHaveLength(rects.length);
-    dashed.forEach((line, i) => {
-      const n = (name: string) => Number(line.getAttribute(name));
-      const rect = rects[i]!;
-      if (vertical) {
-        expect([n('x1'), n('x2')]).toEqual([solid[i]!.x, solid[i]!.x]);
-        expect([n('y1'), n('y2')]).toEqual([rect.top, rect.bottom]);
-      } else {
-        expect([n('y1'), n('y2')]).toEqual([solid[i]!.y, solid[i]!.y]);
-        expect([n('x1'), n('x2')]).toEqual([rect.left, rect.right]);
-      }
-    });
-  });
+  it.each(['horizontal-tb', 'vertical-rl'])(
+    '%s: each line runs along the solid underline for the same rects',
+    (writingMode) => {
+      const options = { padding: 3, width: 2, writingMode };
+      const solid = [...Overlayer.underline(rects, options).children].map(centerOf);
+      const dashed = [...Overlayer.dashedUnderline(rects, options).querySelectorAll('line')];
+      const vertical = writingMode === 'vertical-rl';
+      expect(dashed).toHaveLength(rects.length);
+      dashed.forEach((line, i) => {
+        const n = (name: string) => Number(line.getAttribute(name));
+        const rect = rects[i]!;
+        if (vertical) {
+          expect([n('x1'), n('x2')]).toEqual([solid[i]!.x, solid[i]!.x]);
+          expect([n('y1'), n('y2')]).toEqual([rect.top, rect.bottom]);
+        } else {
+          expect([n('y1'), n('y2')]).toEqual([solid[i]!.y, solid[i]!.y]);
+          expect([n('x1'), n('x2')]).toEqual([rect.left, rect.right]);
+        }
+      });
+    },
+  );
 });

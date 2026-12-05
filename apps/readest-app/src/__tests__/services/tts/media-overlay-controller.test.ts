@@ -744,73 +744,71 @@ describe('narration mark source and timeline', () => {
     expect(controller.getPlaybackInfo()?.position).toBe(4.5);
   });
 
-  test.each([
-    'playing',
-    'paused',
-    'paused then speed changed',
-    'paused then reader reopened',
-  ])('starts the audio clock at the exact skip offset (%s)', async (scenario) => {
-    const paused = scenario !== 'playing';
-    const starts: number[] = [];
-    const audio = Object.assign(new EventTarget(), {
-      currentTime: 0,
-      paused: true,
-      play: async () => {
-        starts.push(audio.currentTime);
-        audio.paused = false;
-      },
-      pause: () => {
-        audio.paused = true;
-      },
-    });
-    vi.stubGlobal('Audio', function () {
-      return audio;
-    });
-    const previousCreateObjectURL = URL.createObjectURL;
-    const previousRevokeObjectURL = URL.revokeObjectURL;
-    URL.createObjectURL = () => 'blob:narration';
-    URL.revokeObjectURL = () => {};
-    const controller = new TTSController(null, makeView([true]));
-    try {
-      await controller.init();
-      await controller.initViewTTS(0);
-      await controller.start();
-      await vi.waitFor(() => expect(starts).toEqual([0]));
-      audio.currentTime = 1.5;
-      if (paused) await controller.pause();
-
-      await controller.seekBy(2);
-      if (paused) {
-        expect(starts).toEqual([0]);
-        if (scenario === 'paused then speed changed') await controller.setRate(2);
-        if (scenario === 'paused then reader reopened') {
-          controller.detachView();
-          const doc = makeDoc();
-          const nextView = makeView([true], [doc]);
-          vi.mocked(nextView.resolveCFI).mockReturnValue({
-            index: 0,
-            anchor: () => {
-              const second = doc.createRange();
-              second.selectNodeContents(doc.querySelector('#s2')!);
-              return second;
-            },
-          });
-          await controller.attachView(nextView, { bookKey: 'reopened' });
-        }
+  test.each(['playing', 'paused', 'paused then speed changed', 'paused then reader reopened'])(
+    'starts the audio clock at the exact skip offset (%s)',
+    async (scenario) => {
+      const paused = scenario !== 'playing';
+      const starts: number[] = [];
+      const audio = Object.assign(new EventTarget(), {
+        currentTime: 0,
+        paused: true,
+        play: async () => {
+          starts.push(audio.currentTime);
+          audio.paused = false;
+        },
+        pause: () => {
+          audio.paused = true;
+        },
+      });
+      vi.stubGlobal('Audio', function () {
+        return audio;
+      });
+      const previousCreateObjectURL = URL.createObjectURL;
+      const previousRevokeObjectURL = URL.revokeObjectURL;
+      URL.createObjectURL = () => 'blob:narration';
+      URL.revokeObjectURL = () => {};
+      const controller = new TTSController(null, makeView([true]));
+      try {
+        await controller.init();
+        await controller.initViewTTS(0);
         await controller.start();
-      }
-      await vi.waitFor(() => expect(starts).toEqual([0, 3.5]));
+        await vi.waitFor(() => expect(starts).toEqual([0]));
+        audio.currentTime = 1.5;
+        if (paused) await controller.pause();
 
-      await controller.seekBy(-2);
-      await vi.waitFor(() => expect(starts).toEqual([0, 3.5, 1.5]));
-    } finally {
-      await controller.stop();
-      await controller.ttsMediaOverlayClient.shutdown();
-      vi.unstubAllGlobals();
-      URL.createObjectURL = previousCreateObjectURL;
-      URL.revokeObjectURL = previousRevokeObjectURL;
-    }
-  });
+        await controller.seekBy(2);
+        if (paused) {
+          expect(starts).toEqual([0]);
+          if (scenario === 'paused then speed changed') await controller.setRate(2);
+          if (scenario === 'paused then reader reopened') {
+            controller.detachView();
+            const doc = makeDoc();
+            const nextView = makeView([true], [doc]);
+            vi.mocked(nextView.resolveCFI).mockReturnValue({
+              index: 0,
+              anchor: () => {
+                const second = doc.createRange();
+                second.selectNodeContents(doc.querySelector('#s2')!);
+                return second;
+              },
+            });
+            await controller.attachView(nextView, { bookKey: 'reopened' });
+          }
+          await controller.start();
+        }
+        await vi.waitFor(() => expect(starts).toEqual([0, 3.5]));
+
+        await controller.seekBy(-2);
+        await vi.waitFor(() => expect(starts).toEqual([0, 3.5, 1.5]));
+      } finally {
+        await controller.stop();
+        await controller.ttsMediaOverlayClient.shutdown();
+        vi.unstubAllGlobals();
+        URL.createObjectURL = previousCreateObjectURL;
+        URL.revokeObjectURL = previousRevokeObjectURL;
+      }
+    },
+  );
 
   test('quick repeated skips each move the narration by their interval', async () => {
     const starts: number[] = [];

@@ -63,17 +63,20 @@ describe('KOSyncClient – filename checksums', () => {
     ['阅读 Café 100%20.EPUB', '0df8ac8a37723d854b27eeb11dd337c5'],
     ['first\\chapter.pdf', 'e2cae7b1d6c9d35e1537f242ebd9f950'],
     ['one/part.pdf', '5311de6b0b50b8d4725340dda1c2990e'],
-  ])('hashes the exact original basename %s, including its extension', (originalFilename, digest) => {
-    const client = new KOSyncClient(makeConfig({ checksumMethod: 'filename' }));
-    const book = {
-      ...makeBook(),
-      originalFilename,
-      sourceTitle: 'Managed name',
-      title: 'Edited title',
-    };
-    expect(client.getDocumentDigest(book)).toBe(digest);
-    expect(client.getDocumentDigest({ ...book, hash: 'optimized-file-content' })).toBe(digest);
-  });
+  ])(
+    'hashes the exact original basename %s, including its extension',
+    (originalFilename, digest) => {
+      const client = new KOSyncClient(makeConfig({ checksumMethod: 'filename' }));
+      const book = {
+        ...makeBook(),
+        originalFilename,
+        sourceTitle: 'Managed name',
+        title: 'Edited title',
+      };
+      expect(client.getDocumentDigest(book)).toBe(digest);
+      expect(client.getDocumentDigest({ ...book, hash: 'optimized-file-content' })).toBe(digest);
+    },
+  );
 
   it('keeps using the content hash when File Content is selected', () => {
     const client = new KOSyncClient(makeConfig());
@@ -81,33 +84,33 @@ describe('KOSyncClient – filename checksums', () => {
     expect(client.getDocumentDigest(book)).toBe(book.hash);
   });
 
-  it.each([
-    undefined,
-    '',
-  ])('uses title and extension without an original filename (%s)', (originalFilename) => {
-    const client = new KOSyncClient(makeConfig({ checksumMethod: 'filename' }));
-    const book: Book = {
-      ...makeBook(),
-      originalFilename,
-      title: 'Edited title',
-      sourceTitle: 'Managed name',
-      format: 'EPUB',
-      metadata: {
-        title: 'Embedded title',
-        author: 'Author',
-        language: 'en',
-        absFileHash: 'abs-content-hash',
-      },
-    };
-    expect(client.getDocumentDigest(book)).toBe('c15ad0fcc7d0a60ecf61bcd69116c3c0');
-    expect(client.getDocumentDigest({ ...book, hash: 'optimized-file-content' })).toBe(
-      'c15ad0fcc7d0a60ecf61bcd69116c3c0',
-    );
-    expect(client.getDocumentDigest({ ...book, title: '阅读 Café 100%20', format: 'PDF' })).toBe(
-      'eff390be0b42c506d89e5a2ef5b79c36',
-    );
-    expect(new KOSyncClient(makeConfig()).getDocumentDigest(book)).toBe('abs-content-hash');
-  });
+  it.each([undefined, ''])(
+    'uses title and extension without an original filename (%s)',
+    (originalFilename) => {
+      const client = new KOSyncClient(makeConfig({ checksumMethod: 'filename' }));
+      const book: Book = {
+        ...makeBook(),
+        originalFilename,
+        title: 'Edited title',
+        sourceTitle: 'Managed name',
+        format: 'EPUB',
+        metadata: {
+          title: 'Embedded title',
+          author: 'Author',
+          language: 'en',
+          absFileHash: 'abs-content-hash',
+        },
+      };
+      expect(client.getDocumentDigest(book)).toBe('c15ad0fcc7d0a60ecf61bcd69116c3c0');
+      expect(client.getDocumentDigest({ ...book, hash: 'optimized-file-content' })).toBe(
+        'c15ad0fcc7d0a60ecf61bcd69116c3c0',
+      );
+      expect(client.getDocumentDigest({ ...book, title: '阅读 Café 100%20', format: 'PDF' })).toBe(
+        'eff390be0b42c506d89e5a2ef5b79c36',
+      );
+      expect(new KOSyncClient(makeConfig()).getDocumentDigest(book)).toBe('abs-content-hash');
+    },
+  );
 
   const opdsBook = (author: unknown): Book =>
     ({
@@ -137,14 +140,17 @@ describe('KOSyncClient – filename checksums', () => {
     ],
     ['author-title', [], 'Good Omens_ The Nice and Accurate Prophecies.epub'],
     ['original', [{ name: 'Terry Pratchett' }], 'Good Omens - Terry Pratchett.epub'],
-  ] as const)('names the file %s like KOReader names OPDS downloads (%j)', (format, author, filename) => {
-    const book = { ...opdsBook(author), author: author.length ? 'Terry Pratchett' : '' };
-    const client = new KOSyncClient(
-      makeConfig({ checksumMethod: 'filename', filenameFormat: format }),
-    );
-    expect(getKOSyncFilename(book, format)).toBe(filename);
-    expect(client.getDocumentDigest(book)).toBe(md5(filename));
-  });
+  ] as const)(
+    'names the file %s like KOReader names OPDS downloads (%j)',
+    (format, author, filename) => {
+      const book = { ...opdsBook(author), author: author.length ? 'Terry Pratchett' : '' };
+      const client = new KOSyncClient(
+        makeConfig({ checksumMethod: 'filename', filenameFormat: format }),
+      );
+      expect(getKOSyncFilename(book, format)).toBe(filename);
+      expect(client.getDocumentDigest(book)).toBe(md5(filename));
+    },
+  );
 
   it('names a multilingual author as written in the book, whatever the UI language', () => {
     // Foliate keys an author's name map by the element's own language first,
