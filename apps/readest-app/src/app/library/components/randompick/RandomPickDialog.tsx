@@ -184,8 +184,16 @@ const RandomPickDialog: React.FC<RandomPickDialogProps> = ({ onClose, onOpenBook
         >
           {_('Filters')}
         </button>
-        <div className='grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto sm:grid-cols-[220px_1fr]'>
-          <div className={clsx('min-h-0 sm:overflow-y-auto', !filtersOpen && 'hidden sm:block')}>
+        {/* 移动端必须走普通流式布局：定高 grid 会把 min-h-0 筛选列的 auto 行
+            压缩到剩余高度，筛选内容溢出行外叠在轮转舞台上（抽中后的不透明
+            结果层还会整块盖住分组列表）。桌面端仍是双列 grid。 */}
+        <div className='min-h-0 flex-1 overflow-y-auto sm:grid sm:grid-cols-[220px_1fr] sm:gap-4'>
+          <div
+            className={clsx(
+              'mb-4 min-h-0 sm:mb-0 sm:overflow-y-auto',
+              !filtersOpen && 'hidden sm:block',
+            )}
+          >
             <RandomPickFilters
               rules={rules}
               books={visibleLibrary}

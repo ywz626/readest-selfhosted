@@ -6,7 +6,7 @@
 //!
 //! Download files from a remote HTTP server to disk.
 
-use futures_util::TryStreamExt;
+use futures_util::{StreamExt, TryStreamExt};
 use serde::{ser::Serializer, Serialize};
 use tauri::{command, ipc::Channel, AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
@@ -385,6 +385,7 @@ async fn download_to_path(
     let _ = metadata;
     let response_headers = download_into_file(
         url,
+        &temporary.0,
         File::from_std(file),
         headers,
         body,
@@ -442,6 +443,7 @@ fn shared_client(relaxed: bool) -> &'static reqwest::Client {
 
 async fn download_into_file(
     url: &str,
+    file_path: &Path,
     file: File,
     headers: HashMap<String, String>,
     body: Option<String>,

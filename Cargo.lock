@@ -12253,3 +12253,7 @@ dependencies = [
  "syn 3.0.5",
  "winnow 1.0.4",
 ]
+
+[[patch.unused]]
+name = "turso_ext"
+version = "0.6.1"

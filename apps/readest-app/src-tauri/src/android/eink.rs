@@ -32,8 +32,10 @@ pub fn is_eink_device() -> bool {
 /// JNI entry for `MainActivity.isEinkDevice()`. The activity picks its launch
 /// theme before the window draws, long before the Tauri runtime starts, so
 /// an e-ink launch can go white instead of through the dark splash (#7346).
+// JNI 符号必须匹配本 fork 的包名 com.ywz626.readest.sh（上游是 com.bilingify.readest），
+// 否则 MainActivity.isEinkDevice() 链接失败、启动即闪退。合并上游后需重新核对。
 #[no_mangle]
-pub extern "system" fn Java_com_bilingify_readest_MainActivity_isEinkDevice(
+pub extern "system" fn Java_com_ywz626_readest_sh_MainActivity_isEinkDevice(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) -> u8 {

@@ -139,6 +139,39 @@ describe('RandomPickDialog', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('keeps the mobile filter drawer in the shared scroll flow', () => {
+    render(<RandomPickDialog onClose={vi.fn()} onOpenBook={vi.fn()} />);
+    const toggle = screen.getByText('Filters');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    const scrollArea = toggle.nextElementSibling as HTMLElement;
+    expect(scrollArea.className).toContain('overflow-y-auto');
+    expect(scrollArea.className).not.toContain('grid-cols-1');
+    expect(scrollArea.className).toContain('sm:grid');
+  });
+
+  it('contains the result overlay inside the carousel stage and keeps filters usable', async () => {
+    setLibrary([dune, makeBook({ hash: 'cosmos', title: 'Cosmos', groupName: '科学' })]);
+    useLibraryStore.setState({ groups: { 'id-science': '科学' } });
+    render(<RandomPickDialog onClose={vi.fn()} onOpenBook={vi.fn()} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Skip Animation' }));
+
+    fireEvent.click(screen.getByText('Start Random Pick'));
+    const result = await screen.findByText('Pick Result');
+    const overlay = result.closest('.absolute') as HTMLElement;
+    const stage = overlay.parentElement as HTMLElement;
+    expect(stage.className).toContain('relative');
+    expect(stage.contains(overlay)).toBe(true);
+
+    fireEvent.click(screen.getByText('Filters'));
+    fireEvent.click(screen.getAllByText('Add Group')[0]!);
+    fireEvent.click(screen.getByText('科学'));
+    await waitFor(() => expect(screen.getByText(/Candidate Pool: 1 of 2/)).toBeTruthy());
+  });
+
   it('persists rule changes through the debounced settings write', async () => {
     vi.useFakeTimers();
     try {

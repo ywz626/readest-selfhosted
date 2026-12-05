@@ -239,49 +239,49 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe('library bookshelf integration', () => {
-  it.each([
-    'primary',
-    'secondary',
-  ] as const)('retains remaining-time labels after dragging a shelf with a %s time sort', async (key) => {
-    localStorage.clear();
-    mocks.appService = {};
-    const originalSave = useSettingsStore.getState().saveSettings;
-    const definitions = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS).map((shelf) =>
-      shelf.id === 'default'
-        ? {
-            ...shelf,
-            useGlobalSort: false,
-            sort: {
-              by: key === 'primary' ? ('timeRemaining' as const) : ('title' as const),
-              ascending: true,
-              thenBy: key === 'secondary' ? ('timeRemaining' as const) : ('none' as const),
-              thenAscending: true,
-            },
-          }
-        : shelf,
-    );
-    configure(definitions);
-    useSettingsStore.setState({ saveSettings: vi.fn(async () => {}) });
-    try {
-      render(<Bookshelf {...props} isSelectMode={false} />);
-      const cards = () => within(screen.getByTestId('default')).getAllByRole('button');
-      expect(
-        cards().every((card) => card.getAttribute('data-show-time-remaining') === 'true'),
-      ).toBe(true);
-      const shelf = readBookshelves(useSettingsStore.getState().settings).find(
-        (s) => s.id === 'default',
-      )!;
-      await act(async () =>
-        mocks.drop!({ source: books[0]!, target: books[1]!, shelf, mode: 'before' }),
-      );
-      expect(
-        cards().every((card) => card.getAttribute('data-show-time-remaining') === 'true'),
-      ).toBe(true);
-    } finally {
-      useSettingsStore.setState({ saveSettings: originalSave });
+  it.each(['primary', 'secondary'] as const)(
+    'retains remaining-time labels after dragging a shelf with a %s time sort',
+    async (key) => {
       localStorage.clear();
-    }
-  });
+      mocks.appService = {};
+      const originalSave = useSettingsStore.getState().saveSettings;
+      const definitions = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS).map((shelf) =>
+        shelf.id === 'default'
+          ? {
+              ...shelf,
+              useGlobalSort: false,
+              sort: {
+                by: key === 'primary' ? ('timeRemaining' as const) : ('title' as const),
+                ascending: true,
+                thenBy: key === 'secondary' ? ('timeRemaining' as const) : ('none' as const),
+                thenAscending: true,
+              },
+            }
+          : shelf,
+      );
+      configure(definitions);
+      useSettingsStore.setState({ saveSettings: vi.fn(async () => {}) });
+      try {
+        render(<Bookshelf {...props} isSelectMode={false} />);
+        const cards = () => within(screen.getByTestId('default')).getAllByRole('button');
+        expect(
+          cards().every((card) => card.getAttribute('data-show-time-remaining') === 'true'),
+        ).toBe(true);
+        const shelf = readBookshelves(useSettingsStore.getState().settings).find(
+          (s) => s.id === 'default',
+        )!;
+        await act(async () =>
+          mocks.drop!({ source: books[0]!, target: books[1]!, shelf, mode: 'before' }),
+        );
+        expect(
+          cards().every((card) => card.getAttribute('data-show-time-remaining') === 'true'),
+        ).toBe(true);
+      } finally {
+        useSettingsStore.setState({ saveSettings: originalSave });
+        localStorage.clear();
+      }
+    },
+  );
 
   it('retains date-read sorting after grouping so later reading still moves the group first', async () => {
     localStorage.clear();
@@ -591,68 +591,69 @@ describe('library bookshelf integration', () => {
     }
   });
 
-  it.each([
-    'a saved',
-    'no saved',
-  ] as const)('places a book moved out of a group right after that group with %s parent order', async (saved) => {
-    localStorage.clear();
-    mocks.appService = {};
-    const groupKey = `g:${md5Fingerprint('Fiction')}`;
-    const library = books
-      .slice(0, 6)
-      .map((book, index) =>
-        index < 2 ? { ...book, groupName: 'Fiction', groupId: md5Fingerprint('Fiction') } : book,
-      );
-    useLibraryStore.getState().setLibrary(library);
-    useLibraryStore.getState().refreshGroups();
-    mocks.params = new URLSearchParams({ group: md5Fingerprint('Fiction'), shelf: 'default' });
-    const originalUpdate = useLibraryStore.getState().updateBooks;
-    const originalSave = useSettingsStore.getState().saveSettings;
-    useLibraryStore.setState({ updateBooks: vi.fn(async () => {}) });
-    useSettingsStore.setState({
-      settings: {
-        ...DEFAULT_SYSTEM_SETTINGS,
-        libraryGroupBy: 'group',
-        libraryRecentShelfEnabled: false,
-      },
-      saveSettings: vi.fn(async () => {}),
-    });
-    try {
-      const base = readBookshelves(useSettingsStore.getState().settings);
-      await saveBookshelfDraft(
-        mocks.env as Parameters<typeof saveBookshelfDraft>[0],
-        base,
-        base.map((s) =>
-          s.id === 'default'
-            ? {
-                ...s,
-                useGlobalSort: false,
-                sort: { by: 'custom', ascending: true, thenBy: 'none', thenAscending: true },
-                manualOrder:
-                  saved === 'a saved' ? { 'group:': ['b:5', groupKey, 'b:4', 'b:3', 'b:2'] } : {},
-              }
-            : s,
-        ),
-      );
-      render(<Bookshelf {...props} libraryBooks={library} isSelectMode={false} />);
-      const shelf = readBookshelves(useSettingsStore.getState().settings).find(
-        (s) => s.id === 'default',
-      )!;
-      expect(shelf.sort.by).toBe('custom');
-      await act(async () => {
-        await mocks.drop!({ source: library[0]!, shelf, mode: 'parent' });
-      });
-      const order = readBookshelves(useSettingsStore.getState().settings).find(
-        (s) => s.id === 'default',
-      )?.manualOrder?.['group:'];
-      expect(order?.indexOf('b:0')).toBe((order?.indexOf(groupKey) ?? -2) + 1);
-      if (saved === 'a saved') expect(order).toEqual(['b:5', groupKey, 'b:0', 'b:4', 'b:3', 'b:2']);
-    } finally {
-      useLibraryStore.setState({ updateBooks: originalUpdate });
-      useSettingsStore.setState({ saveSettings: originalSave });
+  it.each(['a saved', 'no saved'] as const)(
+    'places a book moved out of a group right after that group with %s parent order',
+    async (saved) => {
       localStorage.clear();
-    }
-  });
+      mocks.appService = {};
+      const groupKey = `g:${md5Fingerprint('Fiction')}`;
+      const library = books
+        .slice(0, 6)
+        .map((book, index) =>
+          index < 2 ? { ...book, groupName: 'Fiction', groupId: md5Fingerprint('Fiction') } : book,
+        );
+      useLibraryStore.getState().setLibrary(library);
+      useLibraryStore.getState().refreshGroups();
+      mocks.params = new URLSearchParams({ group: md5Fingerprint('Fiction'), shelf: 'default' });
+      const originalUpdate = useLibraryStore.getState().updateBooks;
+      const originalSave = useSettingsStore.getState().saveSettings;
+      useLibraryStore.setState({ updateBooks: vi.fn(async () => {}) });
+      useSettingsStore.setState({
+        settings: {
+          ...DEFAULT_SYSTEM_SETTINGS,
+          libraryGroupBy: 'group',
+          libraryRecentShelfEnabled: false,
+        },
+        saveSettings: vi.fn(async () => {}),
+      });
+      try {
+        const base = readBookshelves(useSettingsStore.getState().settings);
+        await saveBookshelfDraft(
+          mocks.env as Parameters<typeof saveBookshelfDraft>[0],
+          base,
+          base.map((s) =>
+            s.id === 'default'
+              ? {
+                  ...s,
+                  useGlobalSort: false,
+                  sort: { by: 'custom', ascending: true, thenBy: 'none', thenAscending: true },
+                  manualOrder:
+                    saved === 'a saved' ? { 'group:': ['b:5', groupKey, 'b:4', 'b:3', 'b:2'] } : {},
+                }
+              : s,
+          ),
+        );
+        render(<Bookshelf {...props} libraryBooks={library} isSelectMode={false} />);
+        const shelf = readBookshelves(useSettingsStore.getState().settings).find(
+          (s) => s.id === 'default',
+        )!;
+        expect(shelf.sort.by).toBe('custom');
+        await act(async () => {
+          await mocks.drop!({ source: library[0]!, shelf, mode: 'parent' });
+        });
+        const order = readBookshelves(useSettingsStore.getState().settings).find(
+          (s) => s.id === 'default',
+        )?.manualOrder?.['group:'];
+        expect(order?.indexOf('b:0')).toBe((order?.indexOf(groupKey) ?? -2) + 1);
+        if (saved === 'a saved')
+          expect(order).toEqual(['b:5', groupKey, 'b:0', 'b:4', 'b:3', 'b:2']);
+      } finally {
+        useLibraryStore.setState({ updateBooks: originalUpdate });
+        useSettingsStore.setState({ saveSettings: originalSave });
+        localStorage.clear();
+      }
+    },
+  );
 
   it('retains subgroup orders in every shelf when moving the subgroup to its parent', async () => {
     localStorage.clear();
@@ -717,54 +718,60 @@ describe('library bookshelf integration', () => {
     }
   });
 
-  it.each([
-    'Fiction/Nested',
-    'Fiction',
-  ])('returns to the parent after moving the last book out of %s', async (currentName) => {
-    localStorage.clear();
-    mocks.appService = {};
-    const groupId = md5Fingerprint(currentName);
-    mocks.params = new URLSearchParams({ group: groupId, shelf: 'default' });
-    window.history.replaceState(null, '', `/library?${mocks.params}`);
-    const grouped = [{ ...books[0]!, groupName: currentName, groupId }];
-    useLibraryStore.getState().setLibrary(grouped);
-    useLibraryStore.getState().refreshGroups();
-    const originalUpdate = useLibraryStore.getState().updateBooks;
-    const originalSave = useSettingsStore.getState().saveSettings;
-    useLibraryStore.setState({
-      updateBooks: async (_env, updates) => {
-        useLibraryStore.getState().setLibrary(updates);
-        useLibraryStore.getState().refreshGroups();
-      },
-    });
-    useSettingsStore.setState({
-      settings: {
-        ...DEFAULT_SYSTEM_SETTINGS,
-        libraryGroupBy: 'group',
-        libraryRecentShelfEnabled: false,
-      },
-      saveSettings: vi.fn(async () => {}),
-    });
-    const LiveBookshelf = () => (
-      <Bookshelf {...props} libraryBooks={useLibraryStore((s) => s.library)} isSelectMode={false} />
-    );
-    try {
-      render(<LiveBookshelf />);
-      const shelf = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS).find((s) => s.id === 'default')!;
-      await act(async () => {
-        await mocks.drop!({ source: grouped[0]!, shelf, mode: 'parent' });
-      });
-      const parent = currentName.includes('/') ? md5Fingerprint('Fiction') : '';
-      await waitFor(() => expect(mocks.router.replace).toHaveBeenCalled());
-      const url = String(mocks.router.replace.mock.lastCall?.[0]);
-      expect(new URL(url, 'http://localhost').searchParams.get('group')).toBe(parent);
-      expect(useLibraryStore.getState().library[0]?.groupName).toBe(parent ? 'Fiction' : undefined);
-    } finally {
-      useLibraryStore.setState({ updateBooks: originalUpdate });
-      useSettingsStore.setState({ saveSettings: originalSave });
+  it.each(['Fiction/Nested', 'Fiction'])(
+    'returns to the parent after moving the last book out of %s',
+    async (currentName) => {
       localStorage.clear();
-    }
-  });
+      mocks.appService = {};
+      const groupId = md5Fingerprint(currentName);
+      mocks.params = new URLSearchParams({ group: groupId, shelf: 'default' });
+      window.history.replaceState(null, '', `/library?${mocks.params}`);
+      const grouped = [{ ...books[0]!, groupName: currentName, groupId }];
+      useLibraryStore.getState().setLibrary(grouped);
+      useLibraryStore.getState().refreshGroups();
+      const originalUpdate = useLibraryStore.getState().updateBooks;
+      const originalSave = useSettingsStore.getState().saveSettings;
+      useLibraryStore.setState({
+        updateBooks: async (_env, updates) => {
+          useLibraryStore.getState().setLibrary(updates);
+          useLibraryStore.getState().refreshGroups();
+        },
+      });
+      useSettingsStore.setState({
+        settings: {
+          ...DEFAULT_SYSTEM_SETTINGS,
+          libraryGroupBy: 'group',
+          libraryRecentShelfEnabled: false,
+        },
+        saveSettings: vi.fn(async () => {}),
+      });
+      const LiveBookshelf = () => (
+        <Bookshelf
+          {...props}
+          libraryBooks={useLibraryStore((s) => s.library)}
+          isSelectMode={false}
+        />
+      );
+      try {
+        render(<LiveBookshelf />);
+        const shelf = defaultBookshelves(DEFAULT_SYSTEM_SETTINGS).find((s) => s.id === 'default')!;
+        await act(async () => {
+          await mocks.drop!({ source: grouped[0]!, shelf, mode: 'parent' });
+        });
+        const parent = currentName.includes('/') ? md5Fingerprint('Fiction') : '';
+        await waitFor(() => expect(mocks.router.replace).toHaveBeenCalled());
+        const url = String(mocks.router.replace.mock.lastCall?.[0]);
+        expect(new URL(url, 'http://localhost').searchParams.get('group')).toBe(parent);
+        expect(useLibraryStore.getState().library[0]?.groupName).toBe(
+          parent ? 'Fiction' : undefined,
+        );
+      } finally {
+        useLibraryStore.setState({ updateBooks: originalUpdate });
+        useSettingsStore.setState({ saveSettings: originalSave });
+        localStorage.clear();
+      }
+    },
+  );
 
   it('moves a grouped book up one level without clearing its reading progress', async () => {
     localStorage.clear();
@@ -929,6 +936,15 @@ describe('library bookshelf integration', () => {
     render(<Bookshelf {...props} />);
     expect(screen.queryByTestId(emptyShelf.id)).toBeNull();
     expect(screen.getByTestId('default')).toBeTruthy();
+  });
+  it('ignores pins in the recently-read shelf but keeps them on other shelves', () => {
+    const pinnedStale = { ...books[0]!, pinnedAt: 1 };
+    const justRead = books[5]!;
+    const library = [pinnedStale, justRead];
+    useLibraryStore.setState({ library });
+    render(<Bookshelf {...props} libraryBooks={library} />);
+    expect(screen.getByTestId('recent').textContent).toBe('Book 5Book 0');
+    expect(screen.getByTestId('default').textContent).toBe('Book 0Book 5');
   });
   it('moves a newly finished audiobook out of an earlier exclusive shelf and back when reopened', () => {
     const audio = bookshelfSchema.parse({

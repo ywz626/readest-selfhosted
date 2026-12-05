@@ -66,7 +66,7 @@ import {
 } from '@/services/bookshelves/ordering';
 import { presentBookshelf } from '@/services/bookshelves/presentation';
 import type { BookshelfDefinition } from '@/types/bookshelf';
-import { resolveBookshelfLayout } from '@/services/bookshelves/definitions';
+import { RECENT_BOOKSHELF_ID, resolveBookshelfLayout } from '@/services/bookshelves/definitions';
 import BookshelfStream, { type ShelfSection } from './BookshelfStream';
 import { eventDispatcher } from '@/utils/event';
 import { getLocalBookFilename } from '@/utils/book';
@@ -427,12 +427,14 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         return {
           definition,
           hideHeading: definition.id === 'default',
-          // Self-hosted: pinned books/groups lift to the top of their shelf.
-          // Sorting is stable and the comparator only separates pinned from
-          // unpinned items, so the shelf's own ordering is otherwise untouched.
-          items: [...items].sort(
-            withPinnedShelfItemsFirst<Book | BooksGroup>(pinnedGroups, () => 0),
-          ),
+          // The recently-read shelf is a pure recency slice: pins must not
+          // reorder it, or stale pinned books outrank books just read.
+          items:
+            definition.id === RECENT_BOOKSHELF_ID
+              ? items
+              : [...items].sort(
+                  withPinnedShelfItemsFirst<Book | BooksGroup>(pinnedGroups, () => 0),
+                ),
         };
       })
       .filter((section) => section.items.length > 0);
